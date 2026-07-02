@@ -60,7 +60,7 @@ const projects: Project[] = [
     location: 'Oakville, ON',
     category: 'Repairs & Renovation',
     type: 'Residential',
-    image: '/project-6.jpg',
+    image: '/kt-project-2.jpeg',
   },
 ]
 
