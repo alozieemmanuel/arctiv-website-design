@@ -222,7 +222,7 @@ export function ContactPage() {
                       </div>
 
                       {/* Urgency */}
-                      <div className='hidden'>
+                      <div className='hidden lg:block'>
                         <label className={labelCls}>Urgency Level</label>
                         <div className="grid grid-cols-3 gap-2">
                           {([
