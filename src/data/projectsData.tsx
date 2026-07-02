@@ -123,7 +123,7 @@ export const projects: ProjectData[] = [
     description:
       'A sewage backup flooded the lower level of a residential property, leaving contaminated water across multiple rooms. Arctiv responded quickly to extract the water, sanitize the affected areas, and begin the restoration process to return the home to a safe condition.',
     detail:
-      'A sewer backup released contaminated water into the basement and hallway, affecting tiled floors and nearby finishes. Our team contained the affected areas, extracted the wastewater, removed affected builidng materials, completed sanitization, and began structural drying to prevent further damage.',
+      'A sewer backup released contaminated and muddy water into the basement and hallway, affecting tiled floors and nearby finishes. Our team contained the affected areas, extracted the wastewater, removed affected builidng materials, completed sanitization, and began structural drying to prevent further damage.',
     challenge:
       'Contaminated water had spread through connected rooms, requiring careful containment, tear-outs, and thorough disinfection to prevent cross-contamination.',
     outcome:
@@ -138,8 +138,8 @@ export const projects: ProjectData[] = [
     title: 'Kitchen Renovation',
     category: 'Repairs & Renovation',
     location: 'Oakville, ON',
-    scope: 'Kitchen + dining area',
-    duration: '10 weeks',
+    scope: 'Kitchen + Breakfast area',
+    duration: '8 weeks',
     type: 'Residential',
     description:
       'The homeowners wanted a modern, functional kitchen that better suited their lifestyle. Arctiv managed the project from design through construction, delivering a custom kitchen and breakfast area renovation with thoughtful layout improvements and premium finishes.',
@@ -148,10 +148,10 @@ export const projects: ProjectData[] = [
     challenge:
       'The renovation required careful coordination of structural adjustments, cabinetry, electrical, plumbing, and finish trades to deliver a seamless transformation within the planned schedule.',
     outcome:
-      'The project was completed within six weeks, delivering a fully customized kitchen and breakfast area with improved flow, modern finishes, and craftsmanship tailored to the homeowners\' vision.',
-    tags: ['Kitchen Rebuild', 'Project Management', 'Kitchen Rebuild', 'Cabinetry'],
-    coverImage: '/project-6.jpg',
-    gallery: ['/project-6.jpg', '/kt-project-1.jpeg', '/kt-project-2.jpeg', ],
+      'The project was completed within eight weeks, delivering a fully customized kitchen and breakfast area with improved flow, modern finishes, and craftsmanship tailored to the homeowners\' vision.',
+    tags: ['Kitchen Rebuild', 'Project Management', 'Interior Retrofit', 'Finished Capentry', 'Cabinetry'],
+    coverImage: '/kt-project-2.jpg',
+    gallery: ['/kt-project-2.jpeg', '/kt-project-1.jpeg', '/kt-project.jpeg', '/kt-project-5.jpeg', '/kt-project-4.jpeg' ],
   },
   {
     id: 'p7',
@@ -165,14 +165,14 @@ export const projects: ProjectData[] = [
     description:
       'From design planning and permit approvals to foundation work, framing, and final finishes, Arctiv coordinated every stage of this residential construction project, managing trades, inspections, and timelines through to completion.',
     detail:
-      'Construction began with site preparation, structural framing, and coordinated trade scheduling. Our team managed the project through the framing stage, ensuring the structure was built to plan, inspected, and ready for roofing, mechanical, electrical, and interior work.',
+      'This was a ground-up construction. Our team executed and managed the project through every stage of construction, ensuring the structure was built according to the approved blueprint. The work included roofing, completion of the building envelope, windows and doors, mechanical, electrical, and plumbing rough-ins, followed by drywall installation, painting, flooring, cabinetry, interior finishes, and coordination of all required inspections with city officials until final completion.',
     challenge:
       'Keeping multiple trades on schedule while maintaining construction quality and meeting inspection requirements at every stage.',
     outcome:
       'The home was completed on schedule, passed all required municipal inspections, and was delivered ready for occupancy with quality workmanship throughout.',
-    tags: ['Reconstruction', 'Residential', 'General Contracting', 'Framing'],
+    tags: ['Residential', 'General Contracting', 'Framing', 'Electrical', ' Plumbling', 'Rough Capentry', 'Finished Capentry', 'Project Management'],
     coverImage: '/gc-project-2.jpeg',
-    gallery: ['/gc-project-2.jpeg', '/gc-project-3.jpeg', '/gc-project-5.jpeg', '/gc-project-6.jpeg', '/gc-project-4.jpeg', '/gc-project-1.jpeg'],
+    gallery: ['/gc-project-2.jpeg', '/gc-project-7.jpeg', '/gc-project-7.jpeg', '/gc-project-8.jpeg', '/gc-project-9.jpeg', '/gc-project-10.jpeg', '/gc-project-11.jpeg', '/gc-project-12.jpeg', '/gc-project-13.jpeg', '/gc-project-14.jpeg', '/gc-project-15.jpeg'],
   },
   {
     id: 'p8',
