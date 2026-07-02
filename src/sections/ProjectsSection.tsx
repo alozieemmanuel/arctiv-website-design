@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SectionLabel } from '@/components/SectionLabel'
 import { navigate } from '@/lib/utils'
 
-type Category = 'All' | 'Water Damage' | 'Fire & Smoke' | 'Mould' | 'Renovation' | 'Repairs & Renovation' | 'Sewage Cleanup'
+type Category = 'All' | 'Water Damage' | 'Fire & Smoke' | 'Mould' | 'Repairs & Renovation' | 'Sewage Cleanup' | 'Flooding'
 
 interface Project {
   id: string
@@ -17,14 +17,14 @@ const projects: Project[] = [
   {
     id: 'p1',
     title: 'Flooded Garage Recovery',
-    location: 'Mississauga, ON',
-    category: 'Water Damage',
+    location: 'Scarborough, ON',
+    category: 'Flooding',
     type: 'Commercial',
     image: '/wd-project-6.jpeg',
   },
   {
     id: 'p2',
-    title: 'Bathroom Full Restoration',
+    title: 'Bathroom Restoration',
     location: 'Toronto, ON',
     category: 'Repairs & Renovation',
     type: 'Residential',
@@ -40,7 +40,7 @@ const projects: Project[] = [
   },
   {
     id: 'p4',
-    title: 'Mould Remediation — Crawl Space',
+    title: 'Asbestos and Mould Remediation',
     location: 'Hamilton, ON',
     category: 'Mould',
     type: 'Residential',
@@ -56,15 +56,15 @@ const projects: Project[] = [
   },
   {
     id: 'p6',
-    title: 'Kitchen Fire — Full Rebuild',
+    title: 'Kitchen Renovation',
     location: 'Oakville, ON',
-    category: 'Fire & Smoke',
+    category: 'Repairs & Renovation',
     type: 'Residential',
     image: '/project-6.jpg',
   },
 ]
 
-const categories: Category[] = ['All', 'Water Damage', 'Fire & Smoke', 'Mould', 'Renovation']
+const categories: Category[] = ['All', 'Water Damage', 'Fire & Smoke', 'Mould', 'Repairs & Renovation']
 
 const categoryColors: Record<string, { dot: string; text: string }> = {
   'Water Damage': { dot: '#60a5fa', text: '#3b82f6' },
@@ -81,11 +81,11 @@ const ArrowIcon = () => (
 
 const projectSlugs: Record<string, string> = {
   'p1': 'flooded-garage-recovery',
-  'p2': 'bathroom-full-restoration',
+  'p2': 'bathroom-restoration',
   'p3': 'commercial-lobby-rebuild',
-  'p4': 'mould-remediation-crawl-space',
+  'p4': 'asbestos-mould-remediation',
   'p5': 'sewage-backup-restoration',
-  'p6': 'kitchen-fire-full-rebuild',
+  'p6': 'kitchen-renovation',
 }
 
 function ProjectCard({ project, index }: { project: Project; index: number }) {

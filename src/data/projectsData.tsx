@@ -2,7 +2,7 @@ export type ProjectCategory =
   | 'Water Damage'
   | 'Fire & Smoke'
   | 'Mould'
-  | 'Reconstruction'
+  | 'Repairs & Renovation'
   | 'General Contracting'
   | 'Sewage Cleanup'
   | 'Flooding'
@@ -92,7 +92,7 @@ export const projects: ProjectData[] = [
   },
   {
     id: 'p4',
-    slug: 'mould-remediation-crawl-space',
+    slug: 'asbestos-mould-remediation',
     title: 'Asbestos and Mould Remediation',
     category: 'Mould',
     location: 'Hamilton, ON',
@@ -130,13 +130,13 @@ export const projects: ProjectData[] = [
       'The affected areas were fully cleaned, sanitized, and dried to acceptable moisture levels. The home was safely prepared for repairs, and complete documentation was provided for the insurance claim.',
     tags: ['Residential', 'After-Hours Response', 'Insurance'],
     coverImage: '/sw-project-11.jpeg',
-    gallery: ['/sw-project-11.jpeg', '/sw-project-5.jpeg', '/sw-project-2.jpeg', '/sw-project-9.jpeg'],
+    gallery: ['/sw-project-11.jpeg', '/sw-project-5.jpeg', '/sw-project-2.jpeg', '/sw-project-9.jpeg', '/sw-project-12.jpeg'],
   },
   {
     id: 'p6',
     slug: 'kitchen-renovation',
     title: 'Kitchen Renovation',
-    category: 'Reconstruction',
+    category: 'Repairs & Renovation',
     location: 'Oakville, ON',
     scope: 'Kitchen + dining area',
     duration: '10 weeks',
@@ -178,7 +178,7 @@ export const projects: ProjectData[] = [
     id: 'p8',
     slug: 'condo-lobby-unit-restoration',
     title: 'Condo Lobby & Unit Restoration',
-    category: 'Reconstruction',
+    category: 'Repairs & Renovation',
     location: 'Toronto, ON',
     scope: 'Condo Lobby + Multiple Units',
     duration: '3 months',

@@ -10,7 +10,7 @@ import { projects, catColors, type ProjectData, type ProjectCategory } from '@/d
 
 type Category = 'All' | ProjectCategory
 
-const CATEGORIES: Category[] = ['All', 'Water Damage', 'Fire & Smoke', 'Mould', 'Reconstruction', 'General Contracting']
+const CATEGORIES: Category[] = ['All', 'Water Damage', 'Fire & Smoke', 'Mould', 'Flooding', 'General Contracting']
 
 function ProjectCard({ project, index }: { project: ProjectData; index: number }) {
   const [visible, setVisible] = useState(false)
