@@ -150,8 +150,8 @@ export const projects: ProjectData[] = [
     outcome:
       'The project was completed within eight weeks, delivering a fully customized kitchen and breakfast area with improved flow, modern finishes, and craftsmanship tailored to the homeowners\' vision.',
     tags: ['Kitchen Rebuild', 'Project Management', 'Interior Retrofit', 'Finished Capentry', 'Cabinetry'],
-    coverImage: '/kt-project-2.jpg',
-    gallery: ['/kt-project-2.jpeg', '/kt-project-1.jpeg', '/kt-project.jpeg', '/kt-project-5.jpeg', '/kt-project-4.jpeg' ],
+    coverImage: '/kt-project-2.jpeg',
+    gallery: ['/kt-project-2.jpeg', '/kt-project-1.png', '/kt-project.jpeg', '/kt-project-5.png', '/kt-project-22.jpeg',],
   },
   {
     id: 'p7',

@@ -66,7 +66,7 @@ export function AboutPage() {
               <span className="text-slate-400">when it matters most.</span>
             </h1>
             <p className="text-slate-300 text-xs lg:text-base max-w-lg mb-7 leading-relaxed">
-            Arctiv was founded to be the team property owners can trust when disaster strikes. Whether it's water damage, fire restoration, or a major renovation, our experienced team responds quickly, works with precision, and treats every property as if it were our own.
+            Arctiv was founded to be the team property owners can trust when disaster strikes. Whether it's water damage, fire damage, or a major renovation, our experienced team responds quickly, works with precision, and treats every property as if it were our own.
             </p>
             <div className="flex flex-wrap gap-3">
               <a
@@ -136,7 +136,7 @@ export function AboutPage() {
               <div className="relative order-2 md:order-1">
                 <div className="rounded-xl overflow-hidden shadow-xl">
                   <img
-                    src="/project-6.jpg"
+                    src="/kitchen-image.png"
                     alt="Completed restoration project"
                     className="w-full h-auto object-cover"
                     loading="lazy"
