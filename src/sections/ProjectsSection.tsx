@@ -82,7 +82,7 @@ const ArrowIcon = () => (
 const projectSlugs: Record<string, string> = {
   'p1': 'flooded-garage-recovery',
   'p2': 'bathroom-restoration',
-  'p3': 'commercial-lobby-rebuild',
+  'p3': 'post-fire-residential-restoration',
   'p4': 'asbestos-mould-remediation',
   'p5': 'sewage-backup-restoration',
   'p6': 'kitchen-renovation',
