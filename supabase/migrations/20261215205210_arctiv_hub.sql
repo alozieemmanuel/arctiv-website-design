@@ -61,8 +61,8 @@ create table if not exists public.company_settings (
   province text default 'ON',
   postal_code text default '',
   hst_number text default '',
-  logo_url text default '/arctiv_logo.png',
-  app_url text default '',
+  logo_url text default 'https://arctiv.ca/dashboard/arctiv_logo.png',
+  app_url text default 'https://arctiv.ca/dashboard',
   -- numbering
   invoice_prefix text not null default 'INV-',
   estimate_prefix text not null default 'EST-',

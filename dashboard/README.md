@@ -18,130 +18,72 @@ supabase/functions/   Edge functions (email, Stripe, inquiries, reminders)
 src/pages/ContactPage.tsx  Website form → Hub inquiries
 ```
 
-## Try it without a backend
+## Try the demo
 
-```bash
-cd dashboard && npm install && npm run dev
-```
+Open `https://arctiv.ca/dashboard/?demo`, or `http://localhost:5174/dashboard/?demo` locally (`cd dashboard && npm install && npm run dev`).
 
-Open `http://localhost:5174/dashboard/?demo`. If no Supabase variables are set, the app runs on sample data stored in the browser. The **Reset** button in the banner restores the sample data.
+The demo runs on sample data stored in your browser. **Reset** in the demo banner restores the sample data, and signing out leaves demo mode.
 
-## Production setup
+## Production: what's deployed
 
-### 1. Database
+**Supabase project:** `ujsyjjfpqpacqeqfgpgo`
 
-Project `ujsyjjfpqpacqeqfgpgo`. Use one of these:
+- **Database:** the migrations in `supabase/migrations` are applied. Their file names match the versions Supabase recorded, so the Supabase GitHub integration and `supabase db push` won't re-run them.
+- **Security:**
+  - Row-level security restricts data to active staff.
+  - Anonymous visitors have no table access and reach invoices and documents only through token-protected functions.
+  - Only `@arctiv.ca` accounts can become the first Owner or be approved automatically.
+- **Edge functions** (all live): `submit-inquiry`, `send-email`, `create-checkout`, `stripe-webhook`, `public-notify`, `send-reminders`.
+  - To redeploy one: `supabase functions deploy <name>`. `supabase/config.toml` sets the JWT check for each function.
+- **Daily reminders:**
+  - The pg_cron job `arctiv-reminders` runs at 14:00 UTC (9 AM Toronto) and calls `send-reminders`.
+  - Its shared secret was generated inside the database and is kept in Supabase Vault (`arctiv_cron_secret`), so it never needs to be copied anywhere.
+- **Dashboard:** built into the website's Netlify site and served at https://arctiv.ca/dashboard. It connects to the project above by default. `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` override it.
 
-- **GitHub integration:** In Supabase, open Project Settings → Integrations → GitHub. Set the working directory to `.` and the production branch to `main`. Migrations in `supabase/migrations` are applied on merge.
-- **CLI:**
+## Remaining one-time setup (Supabase dashboard)
 
-  ```bash
-  supabase link --project-ref ujsyjjfpqpacqeqfgpgo
-  ```
-
-  ```bash
-  supabase db push
-  ```
-
-### 2. Edge functions
-
-```bash
-supabase functions deploy send-email
-supabase functions deploy create-checkout
-supabase functions deploy stripe-webhook --no-verify-jwt
-supabase functions deploy submit-inquiry --no-verify-jwt
-supabase functions deploy public-notify --no-verify-jwt
-supabase functions deploy send-reminders --no-verify-jwt
-```
-
-`supabase/config.toml` already sets `verify_jwt` for each function.
-
-### 3. Secrets
-
-Set these in Dashboard → Edge Functions → Secrets, or with `supabase secrets set NAME=value`. Never commit them.
+### Edge Function secrets
+Set them in Project Settings → Edge Functions → Secrets. Never commit them.
 
 | Secret | Value |
 |---|---|
 | `SMTP_USER` | `contact@arctiv.ca` |
-| `SMTP_PASS` | A Google **App Password** for contact@arctiv.ca. Create it at myaccount.google.com → Security → 2-Step Verification → App passwords. The account needs 2-Step Verification on. |
-| `SMTP_FROM_NAME` | `Arctiv` (optional) |
-| `APP_URL` | `https://arctiv.ca/dashboard`. Used for Pay Now and Sign links. |
-| `NOTIFY_EMAIL` | Inbox for staff alerts (default `contact@arctiv.ca`) |
-| `STRIPE_SECRET_KEY` | `sk_live_…` (use `sk_test_…` first) |
-| `STRIPE_WEBHOOK_SECRET` | `whsec_…` from step 4 |
-| `CRON_SECRET` | Any long random string |
+| `SMTP_PASS` | A Google **App Password** for contact@arctiv.ca. Create it at myaccount.google.com → Security → 2-Step Verification → App passwords. |
+| `STRIPE_SECRET_KEY` | `sk_live_…` (use `sk_test_…` to try it out first) |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` from the Stripe webhook below |
+| `APP_URL` *(optional)* | Defaults to `https://arctiv.ca/dashboard` |
+| `NOTIFY_EMAIL` *(optional)* | Defaults to `contact@arctiv.ca` |
 
-Email is sent through Gmail SMTP on port 465. Supabase blocks ports 25 and 587.
+Email goes out through Gmail SMTP on port 465. Until `SMTP_PASS` is set:
+- Inquiries are still saved, but no emails are sent.
+- Sending an invoice from the dashboard shows "Email is not configured".
 
-### 4. Stripe (Pay Now)
+### Stripe webhook
+In Stripe, open Developers → Webhooks and add an endpoint:
+- URL: `https://ujsyjjfpqpacqeqfgpgo.supabase.co/functions/v1/stripe-webhook`
+- Event: `checkout.session.completed`
 
-1. In Stripe, open Developers → Webhooks → Add endpoint:
-   - URL: `https://ujsyjjfpqpacqeqfgpgo.supabase.co/functions/v1/stripe-webhook`
-   - Event: `checkout.session.completed`
-2. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 
-When a webhook arrives, the function:
+### Auth settings
+- **URL Configuration:** set the Site URL to `https://arctiv.ca/dashboard`, and add `https://arctiv.ca/dashboard/**` to the redirect URLs. Without this, sign-up and password-reset emails link to localhost.
+- **SMTP Settings (recommended):** use the same Gmail account (`smtp.gmail.com`, port 465, user `contact@arctiv.ca`, the App Password). Supabase's built-in sender is limited to a few emails per hour.
+- **Providers → Email:** keep **Confirm email** turned on.
 
-- Records the payment, using the session id so a retried webhook is never recorded twice
-- Updates the invoice balance
-- Emails the client a receipt and notifies staff
+### First login
+1. Click **Request access** at arctiv.ca/dashboard with an **@arctiv.ca** address, e.g. contact@arctiv.ca. The first @arctiv.ca account becomes the **Owner**.
+2. Confirm the email, then sign in.
+3. Other @arctiv.ca staff are approved automatically. Anyone else waits for approval in **Settings → Team**.
+4. Fill in **Settings**: company details, HST number (CRA requires it on invoices of $100 or more), payment terms, e-Transfer instructions, document wording and reminder schedule.
 
-### 5. Automatic reminders (daily)
-
-Enable the `pg_cron` and `pg_net` extensions, then run this in the SQL editor with your own secret:
-
-```sql
-select cron.schedule('arctiv-reminders', '0 14 * * *', $$
-  select net.http_post(
-    url := 'https://ujsyjjfpqpacqeqfgpgo.supabase.co/functions/v1/send-reminders',
-    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
-    body := '{}'::jsonb);
-$$);
-```
-
-### 6. Hosting: https://arctiv.ca/dashboard
-
-The dashboard is built into the website's own Netlify site. The root `netlify.toml` builds the website, then builds `dashboard/` into `dist/dashboard`. Its redirect rules send `/dashboard/*` to the dashboard and every other path to the website. Merging to `main` deploys both.
-
-In Netlify, open Site configuration → Environment variables and add:
-
-- `VITE_SUPABASE_URL=https://ujsyjjfpqpacqeqfgpgo.supabase.co`
-- `VITE_SUPABASE_ANON_KEY=<anon/publishable key>`
-
-Then trigger a deploy. Until these are set, `/dashboard` runs in demo mode with sample data that stays in each visitor's browser.
-
-Use `https://arctiv.ca/dashboard` in two places:
-
-- The `APP_URL` secret
-- Supabase → Auth → URL Configuration: set it as the Site URL and add `https://arctiv.ca/dashboard/**` to the redirect URLs
-
-Pay and signing links then look like `https://arctiv.ca/dashboard/pay/…`.
-
-To host the dashboard on its own domain instead, change `base` in `dashboard/vite.config.ts` to `/`.
-
-### 7. Website contact form
+## Website contact form
 
 `src/pages/ContactPage.tsx` sends each inquiry to the `submit-inquiry` function, which:
-
 - Saves it to **Inquiries**
 - Emails contact@arctiv.ca (subject flagged 🚨 for emergencies)
 - Sends the visitor an automatic acknowledgement
 
 The form still posts to the existing Google Apps Script sheet as a backup. A hidden honeypot field and a limit of 5 submissions per email per hour block spam.
-
-Optional website env vars: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The form defaults to the project URL.
-
-### 8. First login and team
-
-- The **first account** to sign up becomes the Owner.
-- Accounts with an `@arctiv.ca` email are approved automatically.
-- Anyone else waits until an Owner or Admin approves them in **Settings → Team**.
-- You can turn off public sign-ups under Supabase → Auth → Providers once the team is set up.
-
-Then fill in **Settings**:
-
-- Company details and HST number. CRA requires the HST number on invoices of $100 or more.
-- Payment terms, e-Transfer instructions, document wording and reminder schedule.
 
 ## Documents and compliance notes
 
