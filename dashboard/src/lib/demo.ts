@@ -1,0 +1,358 @@
+/* Demo backend: the whole Hub runs in the browser with sample data stored in
+   localStorage. It mirrors the database triggers and public functions so the
+   experience matches production. */
+import type { Backend } from './db'
+import type { Company, Doc, Invoice, LineItem, Payment, Tables, TableName } from './types'
+import { computeTotals, uid } from './calc'
+
+const KEY = 'arctiv-hub-demo-v1'
+type DB = { [K in TableName]: Tables[K][] }
+
+const iso = (daysAgo: number, hour = 10) => {
+  const d = new Date(Date.now() - daysAgo * 86400000)
+  d.setHours(hour, 15, 0, 0)
+  return d.toISOString()
+}
+const day = (daysAgo: number) => iso(daysAgo).slice(0, 10)
+
+const company: Company = {
+  id: 1,
+  company_name: 'Arctiv',
+  legal_name: 'Arctiv',
+  tagline: 'Emergency Restoration · Reconstruction · Renovation',
+  email: 'contact@arctiv.ca',
+  phone: '+1 (437) 476 2407',
+  website: 'arctiv.ca',
+  address_line: '',
+  city: 'Toronto',
+  province: 'ON',
+  postal_code: '',
+  hst_number: '',
+  logo_url: `${import.meta.env.BASE_URL}arctiv_logo.png`,
+  app_url: '',
+  invoice_prefix: 'INV-',
+  estimate_prefix: 'EST-',
+  wa_prefix: 'WA-',
+  cos_prefix: 'COS-',
+  job_prefix: 'AR-',
+  next_invoice: 1013,
+  next_estimate: 1005,
+  next_wa: 1005,
+  next_cos: 1003,
+  next_job: 109,
+  default_tax_rate: 13,
+  default_terms_days: 15,
+  default_invoice_notes: 'Thank you for trusting Arctiv with your property.',
+  default_invoice_terms: 'Payment is due by the date shown. Overdue balances may be subject to interest of 1.5% per month (18% per annum).',
+  default_estimate_terms: 'This estimate is valid for 30 days. Pricing may change if hidden damage is discovered once work begins; any change will be approved in writing before work proceeds.',
+  card_payments_enabled: true,
+  etransfer_enabled: true,
+  etransfer_email: 'contact@arctiv.ca',
+  etransfer_instructions: 'Send an Interac e-Transfer to contact@arctiv.ca and include the invoice number in the message. Auto-deposit is enabled.',
+  cheque_enabled: true,
+  cheque_payable_to: 'Arctiv',
+  consumer_notice:
+    'You may cancel this agreement at any time during the period that ends ten (10) days after the day you receive a written copy of the agreement. You do not need a reason to cancel. If work begins during this period, you may be responsible for reasonable compensation for work and materials provided. To cancel, notify Arctiv in writing at contact@arctiv.ca.',
+  reminders_enabled: true,
+  reminder_days_before: 3,
+  reminder_days_after: [1, 7, 14],
+  email_signature: 'The Arctiv Team\n+1 (437) 476 2407 · contact@arctiv.ca · arctiv.ca',
+}
+
+function item(description: string, qty: number, rate: number, details = '', unit = ''): LineItem {
+  return { id: uid(), description, details, qty, rate, unit, taxable: true }
+}
+
+function seed(): DB {
+  const clients: Tables['clients'][] = [
+    { id: 'c1', type: 'condo_corporation', name: 'TSCC 2417', corporation_number: 'TSCC No. 2417', management_company: 'Brookfield Residential Management', contact_name: 'Amanda Liu', contact_title: 'Property Manager', email: 'amanda.liu@example.com', phone: '(416) 555-0142', address_line: '88 Harbour St', city: 'Toronto', province: 'ON', postal_code: 'M5J 0C3', tags: ['condo', 'repeat'], created_at: iso(170) },
+    { id: 'c2', type: 'private_owner', name: 'Daniel & Priya Mensah', contact_name: 'Daniel Mensah', email: 'daniel.mensah@example.com', phone: '(905) 555-0187', address_line: '14 Maple Grove Dr', city: 'Mississauga', province: 'ON', postal_code: 'L5M 4T2', tags: [], created_at: iso(120) },
+    { id: 'c3', type: 'property_manager', name: 'Crossbridge Condominium Services', contact_name: 'Robert Hale', contact_title: 'Senior PM', email: 'rhale@example.com', phone: '(416) 555-0110', address_line: '2 Bloor St W', city: 'Toronto', province: 'ON', tags: ['pm'], created_at: iso(150) },
+    { id: 'c4', type: 'private_owner', name: 'Sarah Thompson', email: 'sarah.t@example.com', phone: '(647) 555-0123', address_line: '301 Kingsway Cres', city: 'Etobicoke', province: 'ON', postal_code: 'M8X 2S2', tags: [], created_at: iso(60) },
+    { id: 'c5', type: 'condo_corporation', name: 'YRSCC 1188', corporation_number: 'YRSCC No. 1188', management_company: 'Del Property Management', contact_name: 'Kevin Osei', contact_title: 'Property Manager', email: 'kosei@example.com', phone: '(905) 555-0199', address_line: '9255 Jane St', city: 'Vaughan', province: 'ON', tags: ['condo'], created_at: iso(90) },
+    { id: 'c6', type: 'commercial', name: 'Lakeshore Dental Group', contact_name: 'Dr. Elena Ruiz', email: 'office@example.com', phone: '(905) 555-0170', address_line: '1200 Lakeshore Rd E', city: 'Oakville', province: 'ON', tags: [], created_at: iso(40) },
+  ]
+  const projects: Tables['projects'][] = [
+    { id: 'p1', job_number: 'AR-26-101', name: 'Unit 1704 & 1604 water escape', client_id: 'c1', status: 'completed', service_type: 'Water Damage', loss_address: '88 Harbour St, Units 1704 & 1604, Toronto', loss_type: 'Water damage', date_of_loss: day(160), start_date: day(160), completion_date: day(110), claim_number: 'CLM-88-44120', insurer: 'Intact Insurance', adjuster_name: 'Mark Chen', adjuster_email: 'mchen@example.com', deductible: 25000, po_number: 'PO-2417-0912', contract_value: 48600, created_at: iso(160) },
+    { id: 'p2', job_number: 'AR-26-102', name: 'Basement flood & rebuild', client_id: 'c2', status: 'active', service_type: 'Reconstruction', loss_address: '14 Maple Grove Dr, Mississauga', loss_type: 'Water damage', date_of_loss: day(45), start_date: day(44), claim_number: 'AV-2026-77812', insurer: 'Aviva Canada', adjuster_name: 'Julie Park', deductible: 1000, contract_value: 38250, created_at: iso(45) },
+    { id: 'p3', job_number: 'AR-26-103', name: 'Kitchen fire — smoke & soot', client_id: 'c4', status: 'active', service_type: 'Fire & Smoke Damage', loss_address: '301 Kingsway Cres, Etobicoke', loss_type: 'Fire & smoke damage', date_of_loss: day(20), start_date: day(19), claim_number: 'TD-55102-F', insurer: 'TD Insurance', adjuster_name: 'Omar Haddad', deductible: 2500, contract_value: 22400, created_at: iso(20) },
+    { id: 'p4', job_number: 'AR-26-104', name: 'Parking garage sewer backup', client_id: 'c5', status: 'active', service_type: 'Sewage Cleanup', loss_address: '9255 Jane St, P2 Level, Vaughan', loss_type: 'Sewage backup', date_of_loss: day(12), start_date: day(12), claim_number: 'WAW-90311', insurer: 'Wawanesa', deductible: 10000, po_number: 'YR-1188-221', created_at: iso(12) },
+    { id: 'p5', job_number: 'AR-26-105', name: 'Clinic renovation — phase 1', client_id: 'c6', status: 'lead', service_type: 'Renovation', loss_address: '1200 Lakeshore Rd E, Oakville', created_at: iso(6) },
+  ]
+  const inv = (o: Partial<Invoice> & Pick<Invoice, 'id' | 'number' | 'items'>): Invoice => {
+    const base: Invoice = {
+      kind: 'invoice', status: 'sent', bill_to: {}, issue_date: day(10), due_date: day(-5), discount_type: 'amount', discount_value: 0,
+      tax_rate: 13, holdback_pct: 0, deposit_pct: 0, subtotal: 0, discount_total: 0, tax_total: 0, total: 0, holdback_total: 0,
+      amount_paid: 0, balance: 0, allow_card: true, allow_etransfer: true, public_token: uid(), reminders_enabled: true,
+      notes: company.default_invoice_notes, terms: company.default_invoice_terms, created_at: iso(10), ...o,
+    } as Invoice
+    return { ...base, ...computeTotals(base) }
+  }
+  const bt = (cid: string) => {
+    const c = clients.find((x) => x.id === cid)!
+    return { name: c.name, contact: c.contact_name ?? '', email: c.email ?? '', phone: c.phone ?? '', address: [c.address_line, c.city, c.province, c.postal_code].filter(Boolean).join(', ') }
+  }
+  const invoices: Invoice[] = [
+    inv({ id: 'i1', number: 'INV-1001', client_id: 'c1', project_id: 'p1', bill_to: bt('c1'), issue_date: day(150), due_date: day(135), created_at: iso(150), sent_at: iso(150), viewed_at: iso(149), status: 'paid', paid_at: iso(138), amount_paid: 0, items: [item('Emergency water extraction', 1, 4850, 'Units 1704 & 1604, corridor'), item('Structural drying — equipment rental', 6, 1250, 'Dehumidifiers & air movers', 'days'), item('Moisture mapping & monitoring', 6, 185, '', 'visits')] }),
+    inv({ id: 'i2', number: 'INV-1002', client_id: 'c1', project_id: 'p1', bill_to: bt('c1'), issue_date: day(112), due_date: day(97), created_at: iso(112), sent_at: iso(112), viewed_at: iso(111), status: 'paid', items: [item('Drywall replacement & taping', 420, 9.5, '', 'sq ft'), item('Paint — walls & ceilings', 1, 3650), item('Flooring — engineered hardwood', 380, 14.75, '', 'sq ft'), item('Baseboards & trim', 210, 8.25, '', 'lin ft')] }),
+    inv({ id: 'i3', number: 'INV-1003', client_id: 'c2', project_id: 'p2', bill_to: bt('c2'), issue_date: day(42), due_date: day(27), created_at: iso(42), sent_at: iso(42), viewed_at: iso(40), status: 'paid', items: [item('Emergency response & water extraction', 1, 2650), item('Antimicrobial treatment', 1, 780), item('Drying equipment', 5, 420, '', 'days')] }),
+    inv({ id: 'i4', number: 'INV-1004', client_id: 'c2', project_id: 'p2', bill_to: bt('c2'), issue_date: day(18), due_date: day(3), created_at: iso(18), sent_at: iso(18), viewed_at: iso(16), status: 'partial', items: [item('Basement rebuild — framing & insulation', 1, 8400), item('Drywall & finishing', 1, 6200), item('Luxury vinyl plank flooring', 720, 7.85, '', 'sq ft')] }),
+    inv({ id: 'i5', number: 'INV-1005', client_id: 'c4', project_id: 'p3', bill_to: bt('c4'), issue_date: day(16), due_date: day(1), created_at: iso(16), sent_at: iso(16), status: 'sent', items: [item('Smoke & soot cleaning — kitchen and main floor', 1, 5200), item('Odour control — thermal fogging', 1, 1450), item('Contents pack-out & cleaning', 1, 2300)] }),
+    inv({ id: 'i6', number: 'INV-1006', client_id: 'c5', project_id: 'p4', bill_to: bt('c5'), issue_date: day(9), due_date: day(-21), created_at: iso(9), sent_at: iso(9), viewed_at: iso(8), status: 'viewed', holdback_pct: 10, items: [item('Category 3 sewage extraction — P2 level', 1, 9800), item('Disinfection & HEPA cleaning', 1, 4200), item('Debris removal & disposal', 3, 650, '', 'loads')] }),
+    inv({ id: 'i7', number: 'INV-1007', client_id: 'c3', bill_to: bt('c3'), issue_date: day(75), due_date: day(60), created_at: iso(75), sent_at: iso(75), status: 'paid', items: [item('Mould remediation — suite 402', 1, 6800), item('Air quality testing', 2, 450)] }),
+    inv({ id: 'i8', number: 'INV-1008', client_id: 'c3', bill_to: bt('c3'), issue_date: day(2), due_date: day(-13), created_at: iso(2), status: 'draft', items: [item('Storm damage — roof tarp & board-up', 1, 1850)] }),
+    inv({ id: 'e1', kind: 'estimate', number: 'EST-1003', client_id: 'c6', project_id: 'p5', bill_to: bt('c6'), issue_date: day(5), due_date: day(-25), created_at: iso(5), sent_at: iso(5), viewed_at: iso(4), status: 'viewed', terms: company.default_estimate_terms, deposit_pct: 25, items: [item('Demolition & site protection', 1, 4800), item('Framing & drywall — 3 operatories', 1, 18500), item('Electrical & lighting', 1, 9600), item('Flooring — sheet vinyl', 1200, 9.25, '', 'sq ft')] }),
+    inv({ id: 'e2', kind: 'estimate', number: 'EST-1004', client_id: 'c4', project_id: 'p3', bill_to: bt('c4'), issue_date: day(14), due_date: day(-16), created_at: iso(14), sent_at: iso(14), status: 'accepted', accepted_at: iso(13), accepted_by: 'Sarah Thompson', terms: company.default_estimate_terms, items: [item('Kitchen rebuild — cabinets & counters', 1, 14200), item('Paint — main floor', 1, 3800)] }),
+  ]
+  const pay = (id: string, invoice_id: string, amount: number, method: Payment['method'], daysAgo: number, reference = ''): Payment => ({ id, invoice_id, amount, method, reference, paid_at: day(daysAgo), created_at: iso(daysAgo) })
+  const payments: Payment[] = [
+    pay('y1', 'i1', invoices[0].total, 'insurer', 138, 'Intact EFT 99120'),
+    pay('y2', 'i2', invoices[1].total, 'cheque', 96, 'Cheque #4471'),
+    pay('y3', 'i3', invoices[2].total, 'card', 33, 'pi_3Qx…'),
+    pay('y4', 'i4', 10000, 'etransfer', 8, 'e-Transfer CA9ZhT'),
+    pay('y5', 'i7', invoices[6].total, 'bank_transfer', 58, 'EFT'),
+  ]
+  for (const p of payments) {
+    const i = invoices.find((x) => x.id === p.invoice_id)!
+    i.amount_paid += p.amount
+    Object.assign(i, computeTotals(i))
+  }
+  const documents: Doc[] = [
+    { id: 'd1', kind: 'work_authorization', variant: 'condo', number: 'WA-1001', status: 'signed', client_id: 'c1', project_id: 'p1', public_token: uid(), sent_at: iso(160), viewed_at: iso(160), signed_at: iso(160), created_at: iso(160), signer_email: 'amanda.liu@example.com',
+      data: { corporation_name: 'TSCC No. 2417', management_company: 'Brookfield Residential Management', pm_contact: '(416) 555-0142 · amanda.liu@example.com', signer_title: 'Property Manager', po_reference: 'PO-2417-0912', loss_address: '88 Harbour St, Units 1704 & 1604, Toronto', job_number: 'AR-26-101', date_of_loss: day(160), type_of_loss: 'Water damage', emergency_mitigation: true, permanent_repairs: true, scope: 'Emergency extraction, drying and rebuild per estimate EST-1001', price_limit: 'Per Arctiv 2026 rate sheet; rebuild per approved estimate', insurer: 'Intact Insurance — Mark Chen', claim_number: 'CLM-88-44120', deductible: '25,000.00', request_direct_payment: true } },
+    { id: 'd2', kind: 'work_authorization', variant: 'private', number: 'WA-1002', status: 'signed', client_id: 'c2', project_id: 'p2', public_token: uid(), sent_at: iso(44), viewed_at: iso(44), signed_at: iso(44), created_at: iso(44), signer_email: 'daniel.mensah@example.com',
+      data: { owner_names: 'Daniel Mensah, Priya Mensah', owner_contact: '(905) 555-0187 · daniel.mensah@example.com', owner2_required: true, loss_address: '14 Maple Grove Dr, Mississauga', job_number: 'AR-26-102', date_of_loss: day(45), type_of_loss: 'Water damage', emergency_mitigation: true, permanent_repairs: false, scope: 'Emergency water extraction, removal of affected materials and structural drying', price_limit: 'Per Arctiv 2026 rate sheet', insurer: 'Aviva Canada — Julie Park', claim_number: 'AV-2026-77812', deductible: '1,000.00', request_direct_payment: true, include_consumer_notice: true } },
+    { id: 'd3', kind: 'work_authorization', variant: 'condo', number: 'WA-1004', status: 'viewed', client_id: 'c5', project_id: 'p4', public_token: uid(), sent_at: iso(12), viewed_at: iso(11), created_at: iso(12), signer_email: 'kosei@example.com',
+      data: { corporation_name: 'YRSCC No. 1188', management_company: 'Del Property Management', pm_contact: '(905) 555-0199 · kosei@example.com', signer_title: 'Property Manager', po_reference: 'YR-1188-221', loss_address: '9255 Jane St, P2 Level, Vaughan', job_number: 'AR-26-104', date_of_loss: day(12), type_of_loss: 'Sewage backup', emergency_mitigation: true, permanent_repairs: false, scope: 'Category 3 extraction, disinfection, debris removal', price_limit: 'Not to exceed $25,000 incl. HST without written approval', insurer: 'Wawanesa', claim_number: 'WAW-90311', deductible: '10,000.00', request_direct_payment: false } },
+    { id: 'd4', kind: 'certificate', variant: 'condo', number: 'COS-1001', status: 'signed', client_id: 'c1', project_id: 'p1', public_token: uid(), sent_at: iso(110), viewed_at: iso(110), signed_at: iso(109), created_at: iso(110),
+      data: { corporation_name: 'TSCC No. 2417', management_company: 'Brookfield Residential Management', service_address: '88 Harbour St, Units 1704 & 1604, Toronto', claim_number: 'CLM-88-44120', po_number: 'PO-2417-0912', deductible: '25,000.00', type_of_loss: 'Water damage', date_of_loss: day(160), date_completed: day(110), insurer: 'Intact Insurance — Mark Chen', direction_type: 'direct', job_number: 'AR-26-101' } },
+    { id: 'd5', kind: 'certificate', variant: 'private', number: 'COS-1002', status: 'draft', client_id: 'c2', project_id: 'p2', public_token: uid(), created_at: iso(1),
+      data: { owner_names: 'Daniel Mensah, Priya Mensah', owner_contact: '(905) 555-0187', owner2_required: true, service_address: '14 Maple Grove Dr, Mississauga', claim_number: 'AV-2026-77812', deductible: '1,000.00', type_of_loss: 'Water damage', date_of_loss: day(45), date_completed: day(1), insurer: 'Aviva Canada — Julie Park', direction_type: 'joint', job_number: 'AR-26-102' } },
+  ]
+  const inquiries: Tables['inquiries'][] = [
+    { id: 'q1', name: 'Michael Brennan', email: 'm.brennan@example.com', phone: '(416) 555-0133', service: 'Water Damage', urgency: 'Emergency', message: 'Pipe burst in the upstairs bathroom, water coming through the kitchen ceiling. Need someone ASAP.', source: 'website', status: 'new', created_at: iso(0, 8) },
+    { id: 'q2', name: 'Fatima Al-Sayed', email: 'fatima.as@example.com', phone: '(905) 555-0161', service: 'Mould Remediation', urgency: 'Quote', message: 'Noticed mould in the basement cold cellar. Looking for an inspection and quote.', source: 'website', status: 'new', created_at: iso(1, 14) },
+    { id: 'q3', name: 'Greg Patterson', email: 'gpatterson@example.com', phone: '(647) 555-0199', service: 'Reconstruction', urgency: 'Urgent', message: 'Insurance approved rebuild after a fire in our garage. Need a contractor that works with adjusters.', source: 'website', status: 'contacted', created_at: iso(3, 11) },
+    { id: 'q4', name: 'Elena Ruiz', email: 'office@example.com', phone: '(905) 555-0170', service: 'General Contracting', urgency: 'Quote', message: 'Renovating 3 operatories in our dental clinic.', source: 'website', status: 'quoted', client_id: 'c6', project_id: 'p5', created_at: iso(8, 9) },
+    { id: 'q5', name: 'Kevin Osei', email: 'kosei@example.com', phone: '(905) 555-0199', service: 'Sewage Cleanup', urgency: 'Emergency', message: 'Sewer backup in P2 parking level of our condo building.', source: 'website', status: 'won', client_id: 'c5', project_id: 'p4', created_at: iso(12, 6) },
+    { id: 'q6', name: 'Linda Chow', email: 'lchow@example.com', phone: '(416) 555-0102', service: 'Storm Damage', urgency: 'Urgent', message: 'Tree branch through the roof after last night\'s storm.', source: 'website', status: 'new', created_at: iso(0, 6) },
+  ]
+  const activity: Tables['activity'][] = [
+    { id: uid(), entity_type: 'inquiry', entity_id: 'q1', action: 'created', message: 'New Emergency inquiry from Michael Brennan', actor: 'website', created_at: iso(0, 8) },
+    { id: uid(), entity_type: 'inquiry', entity_id: 'q6', action: 'created', message: 'New Urgent inquiry from Linda Chow', actor: 'website', created_at: iso(0, 6) },
+    { id: uid(), entity_type: 'invoice', entity_id: 'i6', action: 'viewed', message: 'Invoice INV-1006 was viewed by the client', actor: 'client', created_at: iso(8) },
+    { id: uid(), entity_type: 'invoice', entity_id: 'i4', action: 'paid', message: '$10,000.00 e-Transfer recorded for INV-1004', actor: 'staff', created_at: iso(8) },
+    { id: uid(), entity_type: 'estimate', entity_id: 'e1', action: 'viewed', message: 'Estimate EST-1003 was viewed by the client', actor: 'client', created_at: iso(4) },
+    { id: uid(), entity_type: 'work_authorization', entity_id: 'd3', action: 'viewed', message: 'WA-1004 was opened by the client', actor: 'client', created_at: iso(11) },
+    { id: uid(), entity_type: 'estimate', entity_id: 'e2', action: 'accepted', message: 'Estimate EST-1004 was accepted by Sarah Thompson', actor: 'client', created_at: iso(13) },
+  ]
+  const sig = (document_id: string, role: string, name: string, title = ''): Tables['signatures'] => ({ id: uid(), document_id, role, name, title, method: 'typed', image: `typed:${name}`, signed_at: documents.find((d) => d.id === document_id)?.signed_at ?? iso(1), ip: '99.230.14.2' })
+  return {
+    company_settings: [company],
+    clients, projects, invoices, payments, documents, inquiries, activity,
+    signatures: [sig('d1', 'corporation_rep', 'Amanda Liu', 'Property Manager'), sig('d1', 'arctiv_rep', 'Arctiv Representative'), sig('d2', 'owner1', 'Daniel Mensah'), sig('d2', 'owner2', 'Priya Mensah'), sig('d2', 'arctiv_rep', 'Arctiv Representative'), sig('d4', 'property_manager', 'Amanda Liu'), sig('d4', 'arctiv_rep', 'Arctiv Representative')],
+    staff: [{ id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200) }],
+  }
+}
+
+let state: DB = (() => {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return JSON.parse(raw) as DB
+  } catch {
+    /* reseed */
+  }
+  return seed()
+})()
+const save = () => localStorage.setItem(KEY, JSON.stringify(state))
+save()
+
+export function resetDemo() {
+  state = seed()
+  save()
+}
+
+const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms))
+const now = () => new Date().toISOString()
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
+
+function nextNumber(kind: 'invoice' | 'estimate' | 'work_authorization' | 'certificate' | 'job') {
+  const c = state.company_settings[0]
+  switch (kind) {
+    case 'invoice': return c.invoice_prefix + c.next_invoice++
+    case 'estimate': return c.estimate_prefix + c.next_estimate++
+    case 'work_authorization': return c.wa_prefix + c.next_wa++
+    case 'certificate': return c.cos_prefix + c.next_cos++
+    case 'job': return `${c.job_prefix}${String(new Date().getFullYear()).slice(2)}-${String(c.next_job++).padStart(3, '0')}`
+  }
+}
+
+function rollup(invoiceId: string) {
+  const inv = state.invoices.find((i) => i.id === invoiceId)
+  if (!inv) return
+  const paid = state.payments.filter((p) => p.invoice_id === invoiceId).reduce((s, p) => s + Number(p.amount), 0)
+  inv.amount_paid = Math.round(paid * 100) / 100
+  Object.assign(inv, computeTotals(inv))
+  const due = inv.total - inv.holdback_total
+  if (paid >= due && inv.total > 0) { inv.status = 'paid'; inv.paid_at ??= now() }
+  else if (paid > 0) { inv.status = 'partial'; inv.paid_at = null }
+  else if (!['void', 'draft'].includes(inv.status)) inv.status = inv.viewed_at ? 'viewed' : 'sent'
+}
+
+function act(entity_type: string, entity_id: string, action: string, message: string, actor = 'client') {
+  state.activity.unshift({ id: uid(), entity_type, entity_id, action, message, actor, created_at: now() })
+}
+
+const publicCompany = () => {
+  const c = state.company_settings[0]
+  return { ...c }
+}
+
+function requiredRoles(d: Doc) {
+  if (d.variant === 'condo') return d.kind === 'certificate' ? ['property_manager'] : ['corporation_rep']
+  return d.data.owner2_required ? ['owner1', 'owner2'] : ['owner1']
+}
+
+function publicInvoice(token: string) {
+  const inv = state.invoices.find((i) => i.public_token === token && i.status !== 'draft')
+  if (!inv) return null
+  if (!inv.viewed_at) {
+    inv.viewed_at = now()
+    if (inv.status === 'sent') inv.status = 'viewed'
+    act(inv.kind, inv.id, 'viewed', `${inv.kind === 'invoice' ? 'Invoice' : 'Estimate'} ${inv.number} was viewed by the client`)
+    save()
+  }
+  const p = state.projects.find((x) => x.id === inv.project_id)
+  return clone({
+    invoice: inv,
+    company: publicCompany(),
+    project: p ? { job_number: p.job_number, name: p.name, loss_address: p.loss_address, claim_number: p.claim_number, insurer: p.insurer } : null,
+    payments: state.payments.filter((x) => x.invoice_id === inv.id).map((x) => ({ amount: x.amount, method: x.method, paid_at: x.paid_at })),
+  })
+}
+
+function publicDocument(token: string) {
+  const d = state.documents.find((x) => x.public_token === token && x.status !== 'draft')
+  if (!d) return null
+  if (!d.viewed_at) {
+    d.viewed_at = now()
+    if (d.status === 'sent') d.status = 'viewed'
+    act(d.kind, d.id, 'viewed', `${d.number} was opened by the client`)
+    save()
+  }
+  return clone({ document: d, company: publicCompany(), required_roles: requiredRoles(d), signatures: state.signatures.filter((s) => s.document_id === d.id) })
+}
+
+export const demoBackend: Backend = {
+  async list(table) {
+    await sleep()
+    const rows = clone(state[table]) as never[]
+    return rows.sort((a: { created_at?: string; paid_at?: string }, b: { created_at?: string; paid_at?: string }) =>
+      String(b.paid_at ?? b.created_at ?? '').localeCompare(String(a.paid_at ?? a.created_at ?? '')))
+  },
+  async get(table, id) {
+    await sleep(40)
+    return clone((state[table] as { id: unknown }[]).find((r) => String(r.id) === String(id)) ?? null) as never
+  },
+  async insert(table, row) {
+    await sleep()
+    const r = { id: uid(), created_at: now(), ...clone(row) } as Record<string, unknown>
+    if (table === 'invoices') {
+      Object.assign(r, { public_token: uid(), amount_paid: 0, reminders_enabled: true, allow_card: true, allow_etransfer: true, holdback_pct: 0, deposit_pct: 0, discount_type: 'amount', discount_value: 0, bill_to: {}, ...r })
+      r.number ||= nextNumber(r.kind as 'invoice')
+      Object.assign(r, computeTotals(r as unknown as Invoice))
+    }
+    if (table === 'documents') { r.public_token = uid(); r.number ||= nextNumber(r.kind as 'certificate') }
+    if (table === 'projects') r.job_number ||= nextNumber('job')
+    if (table === 'clients') r.tags ??= []
+    ;(state[table] as unknown[]).unshift(r)
+    if (table === 'payments') rollup(r.invoice_id as string)
+    save()
+    return clone(r) as never
+  },
+  async update(table, id, patch) {
+    await sleep()
+    const rows = state[table] as unknown as Record<string, unknown>[]
+    const r = rows.find((x) => String(x.id) === String(id))
+    if (!r) throw new Error('Not found')
+    Object.assign(r, clone(patch), { updated_at: now() })
+    if (table === 'invoices') Object.assign(r, computeTotals(r as unknown as Invoice))
+    if (table === 'payments') rollup(r.invoice_id as string)
+    save()
+    return clone(r) as never
+  },
+  async remove(table, id) {
+    await sleep()
+    const rows = state[table] as unknown as Record<string, unknown>[]
+    const r = rows.find((x) => String(x.id) === String(id))
+    ;(state as Record<string, unknown[]>)[table] = rows.filter((x) => String(x.id) !== String(id))
+    if (table === 'payments' && r) rollup(r.invoice_id as string)
+    if (table === 'invoices') state.payments = state.payments.filter((p) => p.invoice_id !== id)
+    if (table === 'documents') state.signatures = state.signatures.filter((s) => s.document_id !== id)
+    save()
+  },
+  async rpc(fn, a) {
+    await sleep(200)
+    const args = a as Record<string, string & boolean>
+    if (fn === 'get_public_invoice') return publicInvoice(args.p_token) as never
+    if (fn === 'get_public_document') return publicDocument(args.p_token) as never
+    if (fn === 'respond_to_estimate') {
+      const inv = state.invoices.find((i) => i.public_token === args.p_token && i.kind === 'estimate')
+      if (!inv || !['sent', 'viewed'].includes(inv.status)) throw new Error('This estimate can no longer be updated')
+      inv.status = args.p_accept ? 'accepted' : 'declined'
+      inv.accepted_at = now()
+      inv.accepted_by = args.p_name
+      inv.acceptance_signature = args.p_accept ? args.p_signature : null
+      act('estimate', inv.id, inv.status, `Estimate ${inv.number} was ${inv.status} by ${args.p_name || 'the client'}`)
+      save()
+      return publicInvoice(args.p_token) as never
+    }
+    if (fn === 'sign_public_document') {
+      const d = state.documents.find((x) => x.public_token === args.p_token && ['sent', 'viewed'].includes(x.status))
+      if (!d) throw new Error('This document is not open for signing')
+      const req = requiredRoles(d)
+      if (!req.includes(args.p_role)) throw new Error('Invalid signer role')
+      if (!state.signatures.some((s) => s.document_id === d.id && s.role === args.p_role)) {
+        state.signatures.push({ id: uid(), document_id: d.id, role: args.p_role, name: args.p_name, title: args.p_title, method: args.p_method as 'drawn', image: args.p_image, signed_at: now(), ip: '127.0.0.1' })
+        act(d.kind, d.id, 'signed', `${d.number} was signed by ${args.p_name}`)
+      }
+      if (req.every((r) => state.signatures.some((s) => s.document_id === d.id && s.role === r))) {
+        d.status = 'signed'
+        d.signed_at = now()
+      }
+      save()
+      return publicDocument(args.p_token) as never
+    }
+    if (fn === 'is_staff') return true as never
+    throw new Error(`Unknown function ${fn}`)
+  },
+  async invoke(fn, body) {
+    await sleep(500)
+    if (fn === 'send-email') {
+      const b = body as { type: string; id: string; to: string }
+      if (b.type === 'invoice' || b.type === 'reminder') {
+        const inv = state.invoices.find((i) => i.id === b.id)!
+        if (b.type === 'invoice') { inv.sent_at = now(); if (inv.status === 'draft') inv.status = 'sent' }
+        else inv.last_reminder_at = now()
+        act(inv.kind, inv.id, b.type === 'reminder' ? 'reminder' : 'sent', `${inv.number} ${b.type === 'reminder' ? 'reminder ' : ''}emailed to ${b.to}`, 'staff')
+      } else if (b.type === 'document') {
+        const d = state.documents.find((x) => x.id === b.id)!
+        d.sent_at = now()
+        d.signer_email = String(b.to)
+        if (d.status === 'draft') d.status = 'sent'
+        act(d.kind, d.id, 'sent', `${d.number} sent for signature to ${b.to}`, 'staff')
+      }
+      save()
+      return { ok: true, demo: true } as never
+    }
+    if (fn === 'create-checkout') {
+      const inv = state.invoices.find((i) => i.public_token === (body as { token: string }).token)!
+      state.payments.unshift({ id: uid(), invoice_id: inv.id, amount: inv.balance, method: 'card', reference: 'demo_' + uid().slice(0, 8), paid_at: now().slice(0, 10), created_at: now(), notes: 'Demo card payment' })
+      act('invoice', inv.id, 'paid', `Card payment received for ${inv.number}`)
+      rollup(inv.id)
+      save()
+      return { url: `${location.pathname}?paid=1` } as never
+    }
+    return { ok: true } as never
+  },
+}

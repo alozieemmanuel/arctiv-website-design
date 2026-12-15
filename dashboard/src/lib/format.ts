@@ -1,0 +1,65 @@
+import { format, formatDistanceToNowStrict, parseISO, differenceInCalendarDays } from 'date-fns'
+import type { Invoice } from './types'
+
+export const money = (n: number | string | null | undefined, opts: { cents?: boolean } = {}) =>
+  new Intl.NumberFormat('en-CA', {
+    style: 'currency',
+    currency: 'CAD',
+    minimumFractionDigits: opts.cents === false ? 0 : 2,
+    maximumFractionDigits: opts.cents === false ? 0 : 2,
+  }).format(Number(n ?? 0))
+
+export const compactMoney = (n: number) =>
+  n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `$${Math.round(n / 1000)}k` : n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${Math.round(n)}`
+
+const toDate = (d: string | Date) => (typeof d === 'string' ? parseISO(d.length === 10 ? d + 'T12:00:00' : d) : d)
+
+export const fmtDate = (d?: string | Date | null, f = 'MMM d, yyyy') => (d ? format(toDate(d), f) : '—')
+export const isoDate = (d?: string | Date | null) => (d ? format(toDate(d), 'yyyy-MM-dd') : '')
+export const ago = (d?: string | null) => (d ? formatDistanceToNowStrict(toDate(d), { addSuffix: true }) : '')
+export const today = () => format(new Date(), 'yyyy-MM-dd')
+export const addDays = (days: number, from = new Date()) => format(new Date(from.getTime() + days * 86400000), 'yyyy-MM-dd')
+
+export function daysOverdue(inv: Pick<Invoice, 'due_date'>) {
+  if (!inv.due_date) return 0
+  return differenceInCalendarDays(new Date(), toDate(inv.due_date))
+}
+
+/** Display status: adds a virtual "overdue" on top of stored status. */
+export function invoiceDisplayStatus(inv: Invoice): string {
+  if (inv.kind === 'invoice' && ['sent', 'viewed', 'partial'].includes(inv.status) && inv.balance > 0 && daysOverdue(inv) > 0) return 'overdue'
+  return inv.status
+}
+
+export const initials = (name?: string | null) =>
+  (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join('') || '?'
+
+export const titleCase = (s?: string | null) => (s ?? '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
+export const CLIENT_TYPES: Record<string, string> = {
+  private_owner: 'Private owner',
+  condo_corporation: 'Condo corporation',
+  property_manager: 'Property manager',
+  insurer: 'Insurer / adjuster',
+  commercial: 'Commercial',
+  other: 'Other',
+}
+
+export const PAYMENT_METHODS: Record<string, string> = {
+  card: 'Card (online)',
+  etransfer: 'Interac e-Transfer',
+  cheque: 'Cheque',
+  cash: 'Cash',
+  insurer: 'Insurer payment',
+  bank_transfer: 'Bank transfer / EFT',
+  other: 'Other',
+}
+
+export const LOSS_TYPES = ['Water damage', 'Fire & smoke damage', 'Mould', 'Storm damage', 'Sewage backup', 'Vandalism', 'Impact damage', 'Other']
+
+export const SERVICES = ['Water Damage', 'Fire & Smoke Damage', 'Mould Remediation', 'Structural Drying', 'Storm Damage', 'Sewage Cleanup', 'Reconstruction', 'General Contracting', 'Renovation']
+
+export const DOC_LABEL: Record<string, string> = {
+  work_authorization: 'Work Authorization',
+  certificate: 'Certificate of Satisfaction',
+}

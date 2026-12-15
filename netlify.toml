@@ -1,7 +1,20 @@
 [build]
   publish = "dist"
-  command = "npm run build"
+  # Website, then the Arctiv Hub dashboard into dist/dashboard → https://arctiv.ca/dashboard
+  command = "npm run build && cd dashboard && npm ci && npm run build && cd .. && mkdir -p dist/dashboard && cp -r dashboard/dist/. dist/dashboard/"
 
+# Arctiv Hub (dashboard) — its own single-page app under /dashboard
+[[redirects]]
+  from = "/dashboard"
+  to = "/dashboard/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/dashboard/*"
+  to = "/dashboard/index.html"
+  status = 200
+
+# Website
 [[redirects]]
   from = "/*"
   to = "/index.html"

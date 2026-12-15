@@ -1,0 +1,282 @@
+export type ClientType = 'private_owner' | 'condo_corporation' | 'property_manager' | 'insurer' | 'commercial' | 'other'
+
+export interface Client {
+  id: string
+  type: ClientType
+  name: string
+  corporation_number?: string | null
+  management_company?: string | null
+  contact_name?: string | null
+  contact_title?: string | null
+  email?: string | null
+  phone?: string | null
+  address_line?: string | null
+  city?: string | null
+  province?: string | null
+  postal_code?: string | null
+  notes?: string | null
+  tags: string[]
+  created_at: string
+  updated_at?: string
+}
+
+export type InquiryStatus = 'new' | 'contacted' | 'scheduled' | 'quoted' | 'won' | 'lost' | 'spam'
+export interface Inquiry {
+  id: string
+  name: string
+  email?: string | null
+  phone?: string | null
+  service?: string | null
+  urgency?: string | null
+  message?: string | null
+  address?: string | null
+  source: string
+  status: InquiryStatus
+  notes?: string | null
+  client_id?: string | null
+  project_id?: string | null
+  metadata?: Record<string, unknown>
+  created_at: string
+}
+
+export type ProjectStatus = 'lead' | 'active' | 'on_hold' | 'completed' | 'closed'
+export interface Project {
+  id: string
+  job_number?: string | null
+  name: string
+  client_id?: string | null
+  status: ProjectStatus
+  service_type?: string | null
+  loss_address?: string | null
+  loss_type?: string | null
+  date_of_loss?: string | null
+  start_date?: string | null
+  completion_date?: string | null
+  claim_number?: string | null
+  policy_number?: string | null
+  insurer?: string | null
+  adjuster_name?: string | null
+  adjuster_email?: string | null
+  adjuster_phone?: string | null
+  deductible?: number | null
+  po_number?: string | null
+  contract_value?: number | null
+  notes?: string | null
+  inquiry_id?: string | null
+  created_at: string
+}
+
+export interface LineItem {
+  id: string
+  description: string
+  details?: string
+  qty: number
+  unit?: string
+  rate: number
+  taxable: boolean
+}
+
+export type InvoiceStatus = 'draft' | 'sent' | 'viewed' | 'partial' | 'paid' | 'void' | 'accepted' | 'declined' | 'converted'
+export interface BillTo {
+  name?: string
+  contact?: string
+  email?: string
+  phone?: string
+  address?: string
+}
+export interface Invoice {
+  id: string
+  kind: 'invoice' | 'estimate'
+  number: string
+  status: InvoiceStatus
+  client_id?: string | null
+  project_id?: string | null
+  bill_to: BillTo
+  issue_date: string
+  due_date?: string | null
+  po_number?: string | null
+  items: LineItem[]
+  discount_type: 'amount' | 'percent'
+  discount_value: number
+  tax_rate: number
+  holdback_pct: number
+  deposit_pct: number
+  subtotal: number
+  discount_total: number
+  tax_total: number
+  total: number
+  holdback_total: number
+  amount_paid: number
+  balance: number
+  notes?: string | null
+  terms?: string | null
+  allow_card: boolean
+  allow_etransfer: boolean
+  public_token: string
+  source_estimate_id?: string | null
+  sent_at?: string | null
+  viewed_at?: string | null
+  paid_at?: string | null
+  accepted_at?: string | null
+  accepted_by?: string | null
+  acceptance_signature?: string | null
+  last_reminder_at?: string | null
+  reminders_enabled: boolean
+  created_at: string
+}
+
+export type PaymentMethod = 'card' | 'etransfer' | 'cheque' | 'cash' | 'insurer' | 'bank_transfer' | 'other'
+export interface Payment {
+  id: string
+  invoice_id: string
+  amount: number
+  method: PaymentMethod
+  reference?: string | null
+  paid_at: string
+  notes?: string | null
+  created_at: string
+}
+
+export type DocKind = 'work_authorization' | 'certificate'
+export type DocVariant = 'condo' | 'private'
+export type DocStatus = 'draft' | 'sent' | 'viewed' | 'signed' | 'void'
+export interface DocData {
+  // shared
+  job_number?: string
+  claim_number?: string
+  insurer?: string
+  deductible?: string
+  type_of_loss?: string
+  date_of_loss?: string
+  notes?: string
+  // condo
+  corporation_name?: string
+  management_company?: string
+  pm_contact?: string
+  signer_title?: string
+  po_reference?: string
+  // private
+  owner_names?: string
+  owner_contact?: string
+  owner2_required?: boolean
+  // work authorization
+  loss_address?: string
+  emergency_mitigation?: boolean
+  permanent_repairs?: boolean
+  scope?: string
+  price_limit?: string
+  request_direct_payment?: boolean
+  include_consumer_notice?: boolean
+  // certificate
+  service_address?: string
+  po_number?: string
+  date_completed?: string
+  direction_type?: 'direct' | 'joint'
+}
+export interface Doc {
+  id: string
+  kind: DocKind
+  variant: DocVariant
+  number: string
+  status: DocStatus
+  client_id?: string | null
+  project_id?: string | null
+  data: DocData
+  signer_email?: string | null
+  public_token: string
+  sent_at?: string | null
+  viewed_at?: string | null
+  signed_at?: string | null
+  created_at: string
+}
+
+export interface Signature {
+  id: string
+  document_id?: string | null
+  invoice_id?: string | null
+  role: string
+  name: string
+  title?: string | null
+  method: 'drawn' | 'typed'
+  image: string
+  signed_at: string
+  ip?: string | null
+}
+
+export interface Activity {
+  id: string
+  entity_type: string
+  entity_id?: string | null
+  action: string
+  message: string
+  actor?: string | null
+  created_at: string
+}
+
+export interface Staff {
+  id: string
+  email: string
+  full_name?: string | null
+  role: 'owner' | 'admin' | 'member'
+  active: boolean
+  created_at: string
+}
+
+export interface Company {
+  id: number
+  company_name: string
+  legal_name?: string
+  tagline?: string
+  email?: string
+  phone?: string
+  website?: string
+  address_line?: string
+  city?: string
+  province?: string
+  postal_code?: string
+  hst_number?: string
+  logo_url?: string
+  app_url?: string
+  invoice_prefix: string
+  estimate_prefix: string
+  wa_prefix: string
+  cos_prefix: string
+  job_prefix: string
+  next_invoice: number
+  next_estimate: number
+  next_wa: number
+  next_cos: number
+  next_job: number
+  default_tax_rate: number
+  default_terms_days: number
+  default_invoice_notes?: string
+  default_invoice_terms?: string
+  default_estimate_terms?: string
+  card_payments_enabled: boolean
+  etransfer_enabled: boolean
+  etransfer_email?: string
+  etransfer_instructions?: string
+  cheque_enabled: boolean
+  cheque_payable_to?: string
+  consumer_notice?: string
+  reminders_enabled: boolean
+  reminder_days_before: number
+  reminder_days_after: number[]
+  email_signature?: string
+}
+
+export type PublicCompany = Pick<Company, 'company_name' | 'legal_name' | 'tagline' | 'email' | 'phone' | 'website' | 'address_line' | 'city' | 'province' | 'postal_code' | 'hst_number' | 'logo_url' | 'card_payments_enabled' | 'etransfer_enabled' | 'etransfer_email' | 'etransfer_instructions' | 'cheque_enabled' | 'cheque_payable_to' | 'consumer_notice'>
+
+export interface Tables {
+  clients: Client
+  inquiries: Inquiry
+  projects: Project
+  invoices: Invoice
+  payments: Payment
+  documents: Doc
+  signatures: Signature
+  activity: Activity
+  staff: Staff
+  company_settings: Company
+}
+export type TableName = keyof Tables
