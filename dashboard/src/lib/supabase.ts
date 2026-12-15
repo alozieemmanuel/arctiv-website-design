@@ -1,12 +1,19 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// Arctiv Hub production project. The anon key is public by design (it ships in every
+// browser bundle); row-level security in the database protects the data.
+const PROD_URL = 'https://ujsyjjfpqpacqeqfgpgo.supabase.co'
+const PROD_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqc3lqamZwcXBhY3FlcWZncGdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNTE4NjIsImV4cCI6MjExMjkyNzg2Mn0.NLGMp1EIEcAtBcXur5LvsPgww2jpp7dkqtdiSN5r6PY'
 
-/** Demo mode runs entirely in the browser with sample data (no Supabase needed). */
-export const isDemo = !url || !key || new URLSearchParams(location.search).has('demo') || localStorage.getItem('arctiv-demo') === '1'
+const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || PROD_URL
+const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || PROD_ANON_KEY
 
-export const supabase: SupabaseClient | null = !isDemo ? createClient(url!, key!) : null
+/** Demo mode runs entirely in the browser with sample data — open the app with ?demo. */
+if (new URLSearchParams(location.search).has('demo')) localStorage.setItem('arctiv-demo', '1')
+export const isDemo = localStorage.getItem('arctiv-demo') === '1'
+
+export const supabase: SupabaseClient | null = !isDemo ? createClient(url, key) : null
 
 export const functionsUrl = url ? `${url.replace(/\/$/, '')}/functions/v1` : ''
 

@@ -1,11 +1,15 @@
 // Scheduled daily (see README): emails payment reminders before and after the due date.
-// Call with header  x-cron-secret: <CRON_SECRET>
+// Called by the pg_cron job 'arctiv-reminders' with header x-cron-secret (kept in Supabase Vault)
 import { admin, APP_URL, fmtDate, json, logActivity, money } from '../_shared/util.ts'
 import { brandedEmail, sendMail } from '../_shared/email.ts'
 
 Deno.serve(async (req) => {
-  if (req.headers.get('x-cron-secret') !== Deno.env.get('CRON_SECRET')) return json({ error: 'Forbidden' }, 403)
   const db = admin()
+  // Accept the Vault-held secret used by the pg_cron job, or an optional CRON_SECRET env override
+  const given = req.headers.get('x-cron-secret') ?? ''
+  const envSecret = Deno.env.get('CRON_SECRET')
+  const ok = (envSecret && given === envSecret) || (given && (await db.rpc('verify_cron_secret', { p: given })).data === true)
+  if (!ok) return json({ error: 'Forbidden' }, 403)
   const { data: company } = await db.from('company_settings').select('*').eq('id', 1).single()
   if (!company?.reminders_enabled) return json({ sent: 0, reason: 'disabled' })
   const base = APP_URL || company.app_url || ''

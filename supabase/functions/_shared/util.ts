@@ -16,7 +16,7 @@ export function admin() {
   })
 }
 
-export const APP_URL = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '')
+export const APP_URL = (Deno.env.get('APP_URL') || 'https://arctiv.ca/dashboard').replace(/\/$/, '')
 export const NOTIFY_EMAIL = Deno.env.get('NOTIFY_EMAIL') ?? 'contact@arctiv.ca'
 
 export const money = (n: number | string | null | undefined) =>
