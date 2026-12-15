@@ -10,8 +10,9 @@ import { db, logActivity } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
 import { ago, daysOverdue, fmtDate, invoiceDisplayStatus, money, PAYMENT_METHODS } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { appUrl } from '@/lib/supabase'
 
-export const publicUrl = (path: string) => `${location.origin}${path}`
+export const publicUrl = (path: string) => appUrl(path)
 
 export function InvoiceView() {
   const { id } = useParams()

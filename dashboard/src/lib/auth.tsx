@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase, isDemo } from './supabase'
+import { appUrl, supabase, isDemo } from './supabase'
 import type { Staff } from './types'
 
 interface AuthState {
@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut: async () => {
           if (isDemo) {
             localStorage.removeItem('arctiv-demo')
-            location.href = '/login'
+            location.href = appUrl('/login')
             return
           }
           await supabase!.auth.signOut()

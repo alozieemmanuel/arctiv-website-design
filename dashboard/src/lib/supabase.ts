@@ -9,3 +9,10 @@ export const isDemo = !url || !key || new URLSearchParams(location.search).has('
 export const supabase: SupabaseClient | null = !isDemo ? createClient(url!, key!) : null
 
 export const functionsUrl = url ? `${url.replace(/\/$/, '')}/functions/v1` : ''
+
+/** Path the app is served under, e.g. "/dashboard" on arctiv.ca ("" at a domain root). */
+export const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
+/** Absolute URL to a page of this app, e.g. appUrl('/pay/abc') → https://arctiv.ca/dashboard/pay/abc */
+export const appUrl = (path = '/') => `${location.origin}${basePath}${path}`
+/** URL of a file in /public, respecting the base path. */
+export const asset = (file: string) => `${import.meta.env.BASE_URL}${file}`

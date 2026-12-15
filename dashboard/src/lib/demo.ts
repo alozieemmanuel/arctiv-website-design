@@ -28,7 +28,7 @@ const company: Company = {
   province: 'ON',
   postal_code: '',
   hst_number: '',
-  logo_url: '/arctiv_logo.png',
+  logo_url: `${import.meta.env.BASE_URL}arctiv_logo.png`,
   app_url: '',
   invoice_prefix: 'INV-',
   estimate_prefix: 'EST-',

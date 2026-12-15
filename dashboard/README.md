@@ -24,7 +24,7 @@ src/pages/ContactPage.tsx  Website form → Hub inquiries
 cd dashboard && npm install && npm run dev
 ```
 
-Open `http://localhost:5174/?demo`. If no Supabase variables are set, the app runs on sample data stored in the browser. The **Reset** button in the banner restores the sample data.
+Open `http://localhost:5174/dashboard/?demo`. If no Supabase variables are set, the app runs on sample data stored in the browser. The **Reset** button in the banner restores the sample data.
 
 ## Production setup
 
@@ -65,7 +65,7 @@ Set these in Dashboard → Edge Functions → Secrets, or with `supabase secrets
 | `SMTP_USER` | `contact@arctiv.ca` |
 | `SMTP_PASS` | A Google **App Password** for contact@arctiv.ca. Create it at myaccount.google.com → Security → 2-Step Verification → App passwords. The account needs 2-Step Verification on. |
 | `SMTP_FROM_NAME` | `Arctiv` (optional) |
-| `APP_URL` | Public URL of this dashboard, e.g. `https://hub.arctiv.ca`. Used for Pay Now and Sign links. |
+| `APP_URL` | `https://arctiv.ca/dashboard`. Used for Pay Now and Sign links. |
 | `NOTIFY_EMAIL` | Inbox for staff alerts (default `contact@arctiv.ca`) |
 | `STRIPE_SECRET_KEY` | `sk_live_…` (use `sk_test_…` first) |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` from step 4 |
@@ -99,15 +99,25 @@ select cron.schedule('arctiv-reminders', '0 14 * * *', $$
 $$);
 ```
 
-### 6. Host the dashboard (Netlify)
+### 6. Hosting: https://arctiv.ca/dashboard
 
-Create a second Netlify site from this repository:
+The dashboard is built into the website's own Netlify site. The root `netlify.toml` builds the website, then builds `dashboard/` into `dist/dashboard`. Its redirect rules send `/dashboard/*` to the dashboard and every other path to the website. Merging to `main` deploys both.
 
-- Base directory: `dashboard`. `dashboard/netlify.toml` handles the build and SPA routing.
-- Environment variables:
-  - `VITE_SUPABASE_URL=https://ujsyjjfpqpacqeqfgpgo.supabase.co`
-  - `VITE_SUPABASE_ANON_KEY=<anon/publishable key>`
-- Point a domain such as `hub.arctiv.ca` at it. Use the same domain in `APP_URL` and in Supabase → Auth → URL Configuration (Site URL and redirect URLs).
+In Netlify, open Site configuration → Environment variables and add:
+
+- `VITE_SUPABASE_URL=https://ujsyjjfpqpacqeqfgpgo.supabase.co`
+- `VITE_SUPABASE_ANON_KEY=<anon/publishable key>`
+
+Then trigger a deploy. Until these are set, `/dashboard` runs in demo mode with sample data that stays in each visitor's browser.
+
+Use `https://arctiv.ca/dashboard` in two places:
+
+- The `APP_URL` secret
+- Supabase → Auth → URL Configuration: set it as the Site URL and add `https://arctiv.ca/dashboard/**` to the redirect URLs
+
+Pay and signing links then look like `https://arctiv.ca/dashboard/pay/…`.
+
+To host the dashboard on its own domain instead, change `base` in `dashboard/vite.config.ts` to `/`.
 
 ### 7. Website contact form
 

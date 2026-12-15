@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { PublicCompany, Signature } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { fmtDate } from '@/lib/format'
+import { asset } from '@/lib/supabase'
 
 export function companyAddress(c?: Partial<PublicCompany> | null) {
   return [c?.address_line, c?.city, [c?.province, c?.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Greater Toronto Area, Ontario'
@@ -33,13 +34,13 @@ export function DocShell({
 
       {/* watermark */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none" aria-hidden>
-        <img src={c.logo_url || '/arctiv_logo.png'} alt="" className="w-[52%] opacity-[0.045] grayscale-[20%]" />
+        <img src={c.logo_url || asset('arctiv_logo.png')} alt="" className="w-[52%] opacity-[0.045] grayscale-[20%]" />
       </div>
 
       {/* header */}
       <header className="relative px-[0.6in] pt-[0.42in] pb-5 flex items-start justify-between gap-6">
         <div className="flex items-start gap-3">
-          <img src={c.logo_url || '/arctiv_logo.png'} alt="Arctiv" className="w-[46px] h-[46px] object-contain" />
+          <img src={c.logo_url || asset('arctiv_logo.png')} alt="Arctiv" className="w-[46px] h-[46px] object-contain" />
           <div className="pt-0.5">
             <div className="h-display text-[20px] font-extrabold tracking-[0.16em] text-navy-900 leading-none">{(c.company_name || 'Arctiv').toUpperCase()}</div>
             <div className="text-[8.5px] font-semibold tracking-[0.14em] text-copper-500 uppercase mt-1.5">{c.tagline || 'Restoration · Reconstruction · Renovation'}</div>

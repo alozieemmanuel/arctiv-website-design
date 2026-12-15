@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { Clock } from 'lucide-react'
 import { AuthProvider, useAuth } from '@/lib/auth'
-import { isDemo } from '@/lib/supabase'
+import { basePath, isDemo } from '@/lib/supabase'
 import { Layout } from '@/components/Layout'
 import { Spinner, Button } from '@/components/ui'
 import { Login } from '@/pages/Login'
@@ -41,7 +41,7 @@ function Protected() {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={basePath || undefined}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/pay/:token" element={<PayPage />} />

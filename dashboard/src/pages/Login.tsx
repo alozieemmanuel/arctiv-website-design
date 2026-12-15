@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { ArrowRight, Mail, Lock, FlaskConical } from 'lucide-react'
 import { Button, Field, Input } from '@/components/ui'
 import { Logo } from '@/components/Logo'
-import { supabase, isDemo } from '@/lib/supabase'
+import { appUrl, asset, supabase, isDemo } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth'
 
 export function Login() {
@@ -26,15 +26,15 @@ export function Login() {
         const { error } = await a.signInWithPassword({ email, password })
         if (error) throw error
       } else if (mode === 'magic') {
-        const { error } = await a.signInWithOtp({ email, options: { emailRedirectTo: location.origin, shouldCreateUser: false } })
+        const { error } = await a.signInWithOtp({ email, options: { emailRedirectTo: appUrl('/'), shouldCreateUser: false } })
         if (error) throw error
         toast.success('Check your inbox for a sign-in link')
       } else if (mode === 'signup') {
-        const { error } = await a.signUp({ email, password, options: { data: { full_name: name }, emailRedirectTo: location.origin } })
+        const { error } = await a.signUp({ email, password, options: { data: { full_name: name }, emailRedirectTo: appUrl('/') } })
         if (error) throw error
         toast.success('Account created. Check your email to confirm.')
       } else {
-        const { error } = await a.resetPasswordForEmail(email, { redirectTo: `${location.origin}/settings?tab=profile` })
+        const { error } = await a.resetPasswordForEmail(email, { redirectTo: appUrl('/settings?tab=profile') })
         if (error) throw error
         toast.success('Password reset email sent')
       }
@@ -51,7 +51,7 @@ export function Login() {
         <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)', backgroundSize: '48px 48px' }} />
         <div className="absolute -right-40 -bottom-40 w-[560px] h-[560px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(199,123,48,0.25), transparent 65%)' }} />
         <div className="relative flex items-center gap-2.5">
-          <img src="/arctiv_logo.png" className="w-9 h-9" alt="" />
+          <img src={asset('arctiv_logo.png')} className="w-9 h-9" alt="" />
           <span className="h-display text-lg font-extrabold tracking-[0.16em]">ARCTIV</span>
         </div>
         <div className="relative max-w-md">
@@ -98,7 +98,7 @@ export function Login() {
           </div>
           <div className="mt-10 pt-5 border-t border-ink-100 flex flex-col gap-2 text-xs text-ink-500">
             {mode !== 'signup' && <p>New team member? <button className="text-copper-600 font-medium" onClick={() => setMode('signup')}>Request access</button></p>}
-            <button className="inline-flex items-center gap-1.5 text-ink-400 hover:text-ink-700" onClick={() => { localStorage.setItem('arctiv-demo', '1'); location.href = '/' }}><FlaskConical className="w-3.5 h-3.5" />Explore with demo data</button>
+            <button className="inline-flex items-center gap-1.5 text-ink-400 hover:text-ink-700" onClick={() => { localStorage.setItem('arctiv-demo', '1'); location.href = appUrl('/') }}><FlaskConical className="w-3.5 h-3.5" />Explore with demo data</button>
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Phone, Mail } from 'lucide-react'
 import type { PublicCompany } from '@/lib/types'
+import { asset } from '@/lib/supabase'
 
 export function PublicShell({ company, children }: { company?: Partial<PublicCompany> | null; children: ReactNode }) {
   return (
@@ -8,7 +9,7 @@ export function PublicShell({ company, children }: { company?: Partial<PublicCom
       <header className="no-print bg-white border-b border-ink-150">
         <div className="max-w-[1180px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <a href={`https://${company?.website ?? 'arctiv.ca'}`} className="flex items-center gap-2">
-            <img src={company?.logo_url || '/arctiv_logo.png'} className="w-7 h-7" alt="" />
+            <img src={company?.logo_url || asset('arctiv_logo.png')} className="w-7 h-7" alt="" />
             <span className="h-display text-[15px] font-extrabold tracking-[0.14em] text-navy-900">{(company?.company_name ?? 'ARCTIV').toUpperCase()}</span>
           </a>
           <div className="flex items-center gap-4 text-xs text-ink-600">
@@ -27,7 +28,7 @@ export function PublicState({ title, body }: { title: string; body: string }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F4F6F9] p-6">
       <div className="bg-white rounded-2xl border border-ink-150 shadow-card p-8 max-w-sm text-center">
-        <img src="/arctiv_logo.png" className="w-10 h-10 mx-auto mb-4" alt="" />
+        <img src={asset('arctiv_logo.png')} className="w-10 h-10 mx-auto mb-4" alt="" />
         <h1 className="text-base font-semibold text-ink-900">{title}</h1>
         <p className="text-sm text-ink-500 mt-1.5">{body}</p>
       </div>
