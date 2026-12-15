@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowRight, Mail, Lock, FlaskConical } from 'lucide-react'
+import { ArrowRight, Mail, Lock, FlaskConical, Eye, EyeOff, MailCheck, X } from 'lucide-react'
 import { Button, Field, Input } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 import { appUrl, asset, supabase, isDemo } from '@/lib/supabase'
@@ -14,6 +14,9 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showPw, setShowPw] = useState(false)
+  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
+  const switchMode = (m: typeof mode) => { setMode(m); setNotice(null) }
   if (isDemo) return <Navigate to="/" replace />
   if (session) return <Navigate to="/" replace />
 
@@ -28,15 +31,26 @@ export function Login() {
       } else if (mode === 'magic') {
         const { error } = await a.signInWithOtp({ email, options: { emailRedirectTo: appUrl('/'), shouldCreateUser: false } })
         if (error) throw error
-        toast.success('Check your inbox for a sign-in link')
+        setNotice({ title: 'Check your inbox', body: `We sent a sign-in link to ${email}. Open it on this device to sign in.` })
       } else if (mode === 'signup') {
-        const { error } = await a.signUp({ email, password, options: { data: { full_name: name }, emailRedirectTo: appUrl('/') } })
+        const { data, error } = await a.signUp({ email, password, options: { data: { full_name: name }, emailRedirectTo: appUrl('/') } })
         if (error) throw error
-        toast.success('Account created. Check your email to confirm.')
+        // Supabase returns a user with no identities when the email is already registered
+        if (data.user && data.user.identities?.length === 0) throw new Error('An account with this email already exists. Please sign in instead.')
+        if (data.session) return // email confirmation is off: already signed in
+        setMode('password')
+        setPassword('')
+        setName('')
+        setShowPw(false)
+        setNotice({
+          title: 'Account created. Confirm your email',
+          body: `We sent a confirmation link to ${email}. Click it, then sign in below.${email.toLowerCase().endsWith('@arctiv.ca') ? '' : ' An administrator will approve your access.'}`,
+        })
       } else {
         const { error } = await a.resetPasswordForEmail(email, { redirectTo: appUrl('/settings?tab=profile') })
         if (error) throw error
-        toast.success('Password reset email sent')
+        setMode('password')
+        setNotice({ title: 'Password reset email sent', body: `If ${email} has an account, you'll get a link to set a new password.` })
       }
     } catch (err) {
       toast.error((err as Error).message)
@@ -85,6 +99,16 @@ export function Login() {
           <Logo className="mb-10 lg:hidden" />
           <h2 className="h-display text-[22px] font-bold text-ink-900">{mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset password' : 'Welcome back'}</h2>
           <p className="text-sm text-ink-500 mt-1 mb-7">{mode === 'signup' ? 'Team members with an @arctiv.ca email are approved automatically.' : 'Sign in to Arctiv Hub.'}</p>
+          {notice && (
+            <div role="status" className="mb-5 flex gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 motion-safe:animate-fade-in">
+              <MailCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-emerald-900">{notice.title}</p>
+                <p className="text-xs text-emerald-800/80 mt-0.5 leading-relaxed">{notice.body}</p>
+              </div>
+              <button type="button" aria-label="Dismiss" className="text-emerald-700/60 hover:text-emerald-900 self-start" onClick={() => setNotice(null)}><X className="w-3.5 h-3.5" /></button>
+            </div>
+          )}
           <form onSubmit={submit} className="space-y-3.5">
             {mode === 'signup' && <Field label="Full name"><Input value={name} onChange={(e) => setName(e.target.value)} required className="h-9" /></Field>}
             <Field label="Email">
@@ -92,7 +116,16 @@ export function Login() {
             </Field>
             {(mode === 'password' || mode === 'signup') && (
               <Field label="Password">
-                <div className="relative"><Lock className="w-3.5 h-3.5 text-ink-400 absolute left-3 top-1/2 -translate-y-1/2" /><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} className="h-9 pl-8" /></div>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-ink-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input type={showPw ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} className="h-9 pl-8 pr-9" />
+                  <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'} title={showPw ? 'Hide password' : 'Show password'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 grid place-items-center rounded-md text-ink-400 hover:text-ink-700 hover:bg-ink-50">
+                    {showPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+                {mode === 'signup' && <p className="text-2xs text-ink-400 mt-1">At least 8 characters.</p>}
               </Field>
             )}
             <Button type="submit" variant="primary" size="md" className="w-full h-10" loading={busy}>
@@ -103,15 +136,15 @@ export function Login() {
           <div className="flex flex-wrap items-center justify-between gap-2 mt-5 text-xs">
             {mode === 'password' ? (
               <>
-                <button className="text-ink-500 hover:text-ink-800" onClick={() => setMode('reset')}>Forgot password?</button>
-                <button className="text-copper-600 font-medium hover:text-copper-700" onClick={() => setMode('magic')}>Use a magic link</button>
+                <button className="text-ink-500 hover:text-ink-800" onClick={() => switchMode('reset')}>Forgot password?</button>
+                <button className="text-copper-600 font-medium hover:text-copper-700" onClick={() => switchMode('magic')}>Use a magic link</button>
               </>
             ) : (
-              <button className="text-ink-500 hover:text-ink-800" onClick={() => setMode('password')}>← Back to sign in</button>
+              <button className="text-ink-500 hover:text-ink-800" onClick={() => switchMode('password')}>← Back to sign in</button>
             )}
           </div>
           <div className="mt-10 pt-5 border-t border-ink-100 flex flex-col gap-2 text-xs text-ink-500">
-            {mode !== 'signup' && <p>New team member? <button className="text-copper-600 font-medium" onClick={() => setMode('signup')}>Request access</button></p>}
+            {mode !== 'signup' && <p>New team member? <button className="text-copper-600 font-medium" onClick={() => switchMode('signup')}>Request access</button></p>}
             <button className="inline-flex items-center gap-1.5 text-ink-400 hover:text-ink-700" onClick={() => { localStorage.setItem('arctiv-demo', '1'); location.href = appUrl('/') }}><FlaskConical className="w-3.5 h-3.5" />Explore with demo data</button>
           </div>
         </div>
