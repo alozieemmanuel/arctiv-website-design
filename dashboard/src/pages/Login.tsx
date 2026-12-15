@@ -47,27 +47,41 @@ export function Login() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-[1fr_minmax(0,560px)] bg-white">
-      <div className="hidden lg:flex relative overflow-hidden bg-navy-900 text-white p-12 flex-col justify-between">
-        <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)', backgroundSize: '48px 48px' }} />
-        <div className="absolute -right-40 -bottom-40 w-[560px] h-[560px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(199,123,48,0.25), transparent 65%)' }} />
-        <div className="relative flex items-center gap-2.5">
+      <div className="hidden lg:flex relative overflow-hidden bg-navy-900 text-white py-12 px-16 xl:px-24 flex-col justify-between">
+        <div className="absolute inset-0 opacity-[0.06] motion-safe:animate-grid-pan" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)', backgroundSize: '48px 48px' }} />
+        <div className="absolute -right-40 -bottom-40 w-[560px] h-[560px] rounded-full motion-safe:animate-drift" style={{ background: 'radial-gradient(circle, rgba(199,123,48,0.25), transparent 65%)' }} />
+        <div className="absolute -left-48 -top-48 w-[420px] h-[420px] rounded-full motion-safe:animate-drift" style={{ background: 'radial-gradient(circle, rgba(37,99,168,0.18), transparent 65%)', animationDelay: '-7s' }} />
+        <div className="relative flex items-center gap-2.5 motion-safe:animate-rise">
           <img src={asset('arctiv_logo.png')} className="w-9 h-9" alt="" />
           <span className="h-display text-lg font-extrabold tracking-[0.16em]">ARCTIV</span>
         </div>
-        <div className="relative max-w-md">
-          <p className="text-copper-300 text-xs font-semibold tracking-[0.14em] uppercase mb-3">Arctiv Hub</p>
-          <h1 className="h-display text-[34px] font-bold leading-tight">Every job, document and dollar, in one place.</h1>
-          <p className="text-navy-100/70 mt-4 text-sm leading-relaxed">Invoices clients can pay online, work authorizations and certificates signed from any phone, and every website inquiry in one inbox.</p>
+        <div className="relative max-w-[460px] pl-2 xl:pl-6">
+          <p className="text-copper-300 text-xs font-semibold tracking-[0.14em] uppercase mb-3 motion-safe:animate-rise" style={{ animationDelay: '.1s' }}>Arctiv Hub</p>
+          <h1 className="h-display text-[34px] xl:text-[38px] font-bold leading-tight motion-safe:animate-rise" style={{ animationDelay: '.2s' }}>
+            Every job, document and dollar, <span className="text-copper-300">in one place.</span>
+          </h1>
+          <p className="text-navy-100/70 mt-4 text-sm leading-relaxed motion-safe:animate-rise" style={{ animationDelay: '.32s' }}>Invoices clients can pay online, work authorizations and certificates signed from any phone, and every website inquiry in one inbox.</p>
           <div className="grid grid-cols-3 gap-3 mt-8">
-            {[['Pay Now', 'Card & e-Transfer'], ['E-sign', 'Audit trail'], ['Live', 'Website leads']].map(([a, b]) => (
-              <div key={a} className="rounded-xl bg-white/5 ring-1 ring-white/10 p-3"><p className="text-sm font-semibold">{a}</p><p className="text-2xs text-navy-100/60 mt-0.5">{b}</p></div>
+            {[['Pay Now', 'Card & e-Transfer'], ['E-sign', 'Audit trail'], ['Live', 'Website leads']].map(([a, b], i) => (
+              <div key={a} className="rounded-xl bg-white/5 ring-1 ring-white/10 p-3 transition duration-300 hover:-translate-y-1 hover:bg-white/10 hover:ring-copper-400/40 motion-safe:animate-rise" style={{ animationDelay: `${0.45 + i * 0.1}s` }}>
+                <p className="text-sm font-semibold flex items-center gap-1.5">
+                  {a === 'Live' && (
+                    <span className="relative flex w-1.5 h-1.5">
+                      <span className="absolute inline-flex w-full h-full rounded-full bg-emerald-400 motion-safe:animate-ping" />
+                      <span className="relative inline-flex w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    </span>
+                  )}
+                  {a}
+                </p>
+                <p className="text-2xs text-navy-100/60 mt-0.5">{b}</p>
+              </div>
             ))}
           </div>
         </div>
-        <p className="relative text-2xs text-navy-100/50">Emergency Restoration · Reconstruction · Renovation — Greater Toronto Area</p>
+        <p className="relative text-2xs text-navy-100/50 motion-safe:animate-rise" style={{ animationDelay: '.8s' }}>Emergency Restoration · Reconstruction · Renovation — Greater Toronto Area</p>
       </div>
       <div className="flex items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-[360px]">
+        <div className="w-full max-w-[360px] motion-safe:animate-rise" style={{ animationDelay: '.15s' }}>
           <Logo className="mb-10 lg:hidden" />
           <h2 className="h-display text-[22px] font-bold text-ink-900">{mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset password' : 'Welcome back'}</h2>
           <p className="text-sm text-ink-500 mt-1 mb-7">{mode === 'signup' ? 'Team members with an @arctiv.ca email are approved automatically.' : 'Sign in to Arctiv Hub.'}</p>
