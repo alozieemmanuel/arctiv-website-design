@@ -1,0 +1,20 @@
+# Supabase CLI / GitHub integration config for Arctiv Hub
+project_id = "ujsyjjfpqpacqeqfgpgo"
+
+[functions.send-email]
+verify_jwt = true
+
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.submit-inquiry]
+verify_jwt = false
+
+[functions.send-reminders]
+verify_jwt = false
+
+[functions.public-notify]
+verify_jwt = false

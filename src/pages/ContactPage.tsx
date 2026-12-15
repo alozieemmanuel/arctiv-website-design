@@ -30,13 +30,19 @@ const serviceAreas = [
   'North York', 'Ajax', 'Pickering', 'Whitby', 'Oshawa',
 ]
 
-// ── Replace this with your deployed Apps Script URL ──────────────────────────
+// ── Arctiv Hub (Supabase) — inquiries land in the dashboard's Inquiries inbox ─
+// Override with VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY in the site's env.
+const HUB_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://ujsyjjfpqpacqeqfgpgo.supabase.co'
+const HUB_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+// ── Google Apps Script backup (Google Sheet log) ─────────────────────────────
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby2_BL2jovHArAR77WrHErdVs0EQGU_2rFiM6uAjcBnY3gXWTYmMCyZq5ppOD3qDsWN/exec'
 
 export function ContactPage() {
   const [formData, setFormData] = useState({
     name: '', email: '', phone: '', service: '', urgency: '', message: '',
   })
+  const [website, setWebsite] = useState('') // honeypot — real visitors never see or fill this
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -52,14 +58,37 @@ export function ContactPage() {
     if (!formData.name || !formData.email || !formData.message) return
     setLoading(true)
     setError('')
+    const payload = {
+      ...formData,
+      website_url: website,
+      source: 'website',
+      page: typeof window !== 'undefined' ? window.location.href : '',
+      submittedAt: new Date().toISOString(),
+    }
+    // 1) Arctiv Hub — creates the inquiry, alerts contact@arctiv.ca and auto-replies to the client
+    const hub = fetch(`${HUB_URL}/functions/v1/submit-inquiry`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(HUB_ANON_KEY ? { apikey: HUB_ANON_KEY, Authorization: `Bearer ${HUB_ANON_KEY}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.error || `Hub error ${r.status}`)
+      return true
+    })
+    // 2) Google Sheet backup (opaque response — counts as sent if the request leaves the browser)
+    const sheet = fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(() => true)
     try {
-      await fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, submittedAt: new Date().toISOString() }),
-      })
-      setSubmitted(true)
+      const results = await Promise.allSettled([hub, sheet])
+      if (results[0].status === 'rejected') console.warn('Arctiv Hub inquiry failed; sent to backup sheet', results[0].reason)
+      if (results.some((r) => r.status === 'fulfilled')) setSubmitted(true)
+      else throw new Error('All channels failed')
     } catch {
       setError('Something went wrong. Please call us directly at +1 (437) 476 2407.')
     } finally {
@@ -159,6 +188,13 @@ export function ContactPage() {
                     </div>
                   ) : (
                     <form onSubmit={handleSubmit} className="space-y-5">
+                      {/* Honeypot: hidden from people and screen readers; bots that fill it are dropped */}
+                      <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+                        <label>
+                          Website
+                          <input type="text" name="website_url" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                        </label>
+                      </div>
 
                       {/* Row 1 */}
                       <div className="grid md:grid-cols-2 gap-4">

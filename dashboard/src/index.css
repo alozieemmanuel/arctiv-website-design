@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { font-size: 14px; }
+  @media (min-width: 1280px) { html { font-size: 13.5px; } }
+  body {
+    @apply bg-white text-ink-900 antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    -webkit-font-smoothing: antialiased;
+  }
+  * { @apply border-ink-150; }
+  ::selection { background: rgba(199, 123, 48, 0.18); }
+  input[type='date']::-webkit-calendar-picker-indicator { opacity: .5; cursor: pointer; }
+  input[type='number']::-webkit-inner-spin-button { opacity: 0; }
+}
+
+@layer components {
+  .num { font-variant-numeric: tabular-nums; }
+  .h-display { font-family: 'Plus Jakarta Sans', Inter, sans-serif; letter-spacing: -0.02em; }
+  .card { @apply bg-white border border-ink-150 rounded-xl shadow-card; }
+  .input {
+    @apply w-full h-8 rounded-lg border border-ink-200 bg-white px-2.5 text-sm text-ink-900 placeholder:text-ink-400
+      outline-none transition focus:border-copper-400 focus:ring-[3px] focus:ring-copper-500/10 disabled:bg-ink-50 disabled:text-ink-500;
+  }
+  textarea.input { @apply h-auto py-2 leading-relaxed; }
+  .label { @apply block text-xs font-medium text-ink-600 mb-1; }
+  .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scroll-thin::-webkit-scrollbar-thumb { @apply bg-ink-200 rounded-full; }
+  .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+  .nav-link { @apply flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-sm font-medium text-ink-600 hover:bg-ink-50 hover:text-ink-900 transition; }
+  .nav-link.active { @apply bg-navy-50 text-navy-900; }
+  .nav-link.active svg { @apply text-copper-500; }
+  .th { @apply text-left text-2xs font-semibold uppercase tracking-[0.06em] text-ink-500 px-4 py-2.5 bg-ink-50/70 border-b border-ink-150 whitespace-nowrap; }
+  .td { @apply px-4 py-2.5 text-sm border-b border-ink-100 align-middle; }
+  .tr-link { @apply cursor-pointer hover:bg-ink-50/60 transition-colors; }
+}
+
+/* ── Printable documents (US Letter) ───────────────────────────── */
+.doc-page {
+  width: 8.5in;
+  min-height: 11in;
+  background: #fff;
+  position: relative;
+  color: #0B1F3A;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.doc-field { border: 1px solid #E2E8F0; border-radius: 5px; padding: 5px 8px; min-height: 26px; background: rgba(255,255,255,.7); font-size: 11px; color: #0F172A; }
+.doc-label { font-size: 8.5px; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 3px; }
+
+@media print {
+  @page { size: letter; margin: 0; }
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-area { padding: 0 !important; margin: 0 !important; background: #fff !important; }
+  .doc-page { box-shadow: none !important; border: 0 !important; margin: 0 !important; border-radius: 0 !important; width: 100%; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+}
