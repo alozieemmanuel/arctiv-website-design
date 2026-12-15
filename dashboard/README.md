@@ -33,7 +33,7 @@ The demo runs on sample data stored in your browser. **Reset** in the demo banne
   - Row-level security restricts data to active staff.
   - Anonymous visitors have no table access and reach invoices and documents only through token-protected functions.
   - Only `@arctiv.ca` accounts can become the first Owner or be approved automatically.
-- **Edge functions** (all live): `submit-inquiry`, `send-email`, `create-checkout`, `stripe-webhook`, `public-notify`, `send-reminders`.
+- **Edge functions** (all live): `submit-inquiry`, `send-email`, `create-checkout`, `stripe-webhook`, `public-notify`, `send-reminders`, `integrations` (live status and test email on Settings → Integrations).
   - To redeploy one: `supabase functions deploy <name>`. `supabase/config.toml` sets the JWT check for each function.
 - **Daily reminders:**
   - The pg_cron job `arctiv-reminders` runs at 14:00 UTC (9 AM Toronto) and calls `send-reminders`.

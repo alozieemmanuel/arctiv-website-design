@@ -19,6 +19,15 @@ function getTransport() {
   return transporter
 }
 
+/** Log in to the SMTP server without sending anything. Throws with Google's reason on failure. */
+export async function verifyMail(timeoutMs = 10000) {
+  const t = getTransport()
+  await Promise.race([
+    t.verify(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out connecting to the mail server')), timeoutMs)),
+  ])
+}
+
 export async function sendMail(opts: { to: string | string[]; cc?: string | string[]; subject: string; html: string; text?: string; replyTo?: string }) {
   const from = `${Deno.env.get('SMTP_FROM_NAME') ?? 'Arctiv'} <${Deno.env.get('SMTP_FROM') ?? Deno.env.get('SMTP_USER')}>`
   await getTransport().sendMail({

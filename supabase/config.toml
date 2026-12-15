@@ -18,3 +18,6 @@ verify_jwt = false
 
 [functions.public-notify]
 verify_jwt = false
+
+[functions.integrations]
+verify_jwt = false
