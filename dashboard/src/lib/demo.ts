@@ -328,6 +328,16 @@ export const demoBackend: Backend = {
   },
   async invoke(fn, body) {
     await sleep(500)
+    if (fn === 'integrations') {
+      if ((body as { action?: string }).action === 'test-email') return { ok: true, to: 'contact@arctiv.ca' } as never
+      return {
+        email: { configured: true, ok: true, account: 'contact@arctiv.ca', error: null, last_sent: null },
+        stripe: { configured: false, ok: false, mode: null, webhook: false, account: null, error: null },
+        website: { ok: true, last_inquiry: state.inquiries[0]?.created_at ?? null },
+        app_url: location.origin,
+        checked_at: now(),
+      } as never
+    }
     if (fn === 'send-email') {
       const b = body as { type: string; id: string; to: string }
       if (b.type === 'invoice' || b.type === 'reminder') {

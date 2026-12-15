@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save } from 'lucide-react'
+import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, AlertTriangle } from 'lucide-react'
 import { Avatar, Badge, Button, Card, Field, Input, PageHeader, Select, Switch, Textarea } from '@/components/ui'
 import { db } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
-import { isDemo, supabase } from '@/lib/supabase'
+import { isDemo } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth'
 import type { Company } from '@/lib/types'
 import { cn } from '@/lib/cn'
+import { ago } from '@/lib/format'
 
 const TABS = [
   { id: 'company', label: 'Company', icon: Building2 },
@@ -196,34 +197,160 @@ function Team({ isAdmin }: { isAdmin: boolean }) {
   )
 }
 
+type Status = 'ok' | 'off' | 'error' | 'checking'
+interface IntegrationStatus {
+  email: { configured: boolean; ok: boolean; account: string | null; error: string | null; last_sent: { created_at: string; status: string } | null }
+  stripe: { configured: boolean; ok: boolean; mode: 'live' | 'test' | null; webhook: boolean; account: string | null; error: string | null }
+  website: { ok: boolean; last_inquiry: string | null }
+  app_url: string
+  checked_at: string
+}
+
+const STATUS_BADGE: Record<Status, { tone: 'green' | 'gray' | 'red' | 'blue'; label: string }> = {
+  ok: { tone: 'green', label: 'Connected' },
+  off: { tone: 'gray', label: 'Not set up' },
+  error: { tone: 'red', label: 'Needs attention' },
+  checking: { tone: 'blue', label: 'Checking…' },
+}
+
 function Integrations() {
-  const [checks, setChecks] = useState<Record<string, boolean | null>>({ supabase: !isDemo, email: null, stripe: null })
+  const { session } = useAuth()
+  const [data, setData] = useState<IntegrationStatus | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+
+  const check = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      setData(await db.invoke<IntegrationStatus>('integrations', { action: 'status' }))
+    } catch (e) {
+      setLoadError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }
   useEffect(() => {
-    if (!supabase) return
-    supabase.from('email_log').select('status').order('created_at', { ascending: false }).limit(1).then(({ data }) => setChecks((c) => ({ ...c, email: data?.length ? data[0].status === 'sent' : null })))
-    supabase.from('payments').select('id').eq('method', 'card').limit(1).then(({ data }) => setChecks((c) => ({ ...c, stripe: data?.length ? true : null })))
+    check()
   }, [])
-  const items = [
-    { k: 'supabase', title: 'Supabase database', body: 'Stores everything securely with row-level security. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your hosting environment.' },
-    { k: 'email', title: 'Google Workspace email (contact@arctiv.ca)', body: 'Create an App Password for contact@arctiv.ca (Google Account → Security → 2-Step Verification → App passwords), then add Supabase secrets SMTP_USER=contact@arctiv.ca and SMTP_PASS=<app password>.' },
-    { k: 'stripe', title: 'Stripe card payments', body: 'Add Supabase secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET, and point a Stripe webhook (checkout.session.completed) to /functions/v1/stripe-webhook.' },
-    { k: 'website', title: 'Website contact form', body: 'arctiv.ca posts inquiries to the submit-inquiry function. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY on the website deployment too.' },
+
+  const sendTest = async () => {
+    setSending(true)
+    try {
+      const r = await db.invoke<{ to: string }>('integrations', { action: 'test-email' })
+      toast.success(`Test email sent to ${r.to}`)
+      check()
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const st = (ok?: boolean, configured?: boolean): Status => (loading && !data ? 'checking' : ok ? 'ok' : configured ? 'error' : 'off')
+  const e = data?.email
+  const s = data?.stripe
+  const me = session?.user?.email
+
+  const items: { k: string; title: string; status: Status; detail: ReactNode; setup?: ReactNode; action?: ReactNode }[] = [
+    {
+      k: 'supabase',
+      title: 'Supabase database',
+      status: isDemo ? 'off' : 'ok',
+      detail: isDemo ? 'Demo mode: data is stored in this browser only.' : 'Project ujsyjjfpqpacqeqfgpgo. Data is protected with row-level security, so only active staff can read it.',
+    },
+    {
+      k: 'email',
+      title: 'Google Workspace email',
+      status: st(e?.ok, e?.configured),
+      detail: e?.ok ? (
+        <>
+          Sending as <span className="font-medium text-ink-700">{e.account}</span>. Gmail accepted the login.
+          {e.last_sent && <> Last email {ago(e.last_sent.created_at)}{e.last_sent.status !== 'sent' && ' (failed)'}.</>}
+        </>
+      ) : e?.configured ? (
+        <span className="text-red-600">{e.error}</span>
+      ) : (
+        'Invoices, documents and reminders are emailed from contact@arctiv.ca.'
+      ),
+      setup: !e?.configured && (
+        <>Create an App Password for contact@arctiv.ca (Google Account → Security → 2-Step Verification → App passwords), then add Supabase Edge Function secrets <code>SMTP_USER</code> and <code>SMTP_PASS</code>.</>
+      ),
+      action: e?.ok && (
+        <Button size="xs" icon={<Send className="w-3.5 h-3.5" />} loading={sending} onClick={sendTest} title={me ? `Sends to ${me}` : undefined}>
+          Send test email
+        </Button>
+      ),
+    },
+    {
+      k: 'stripe',
+      title: 'Stripe card payments',
+      status: st(s?.ok && s.webhook, s?.configured),
+      detail: s?.ok ? (
+        <>
+          {s.account ? <>Account <span className="font-medium text-ink-700">{s.account}</span>, </> : null}
+          {s.mode === 'live' ? 'live mode' : 'test mode (no real charges)'}.
+          {s.webhook ? ' Payments are recorded automatically.' : <span className="text-red-600"> Webhook secret missing, so paid invoices won’t update. Add STRIPE_WEBHOOK_SECRET.</span>}
+        </>
+      ) : s?.configured ? (
+        <span className="text-red-600">{s.error}</span>
+      ) : (
+        'Clients pay invoices by card from the Pay Now button. Until this is set up, invoices show your e-Transfer and cheque details instead.'
+      ),
+      setup: !s?.configured && (
+        <>Add Supabase secrets <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code>, and point a Stripe webhook (checkout.session.completed) to <code>/functions/v1/stripe-webhook</code>.</>
+      ),
+    },
+    {
+      k: 'website',
+      title: 'Website contact form',
+      status: isDemo ? 'off' : loading && !data ? 'checking' : 'ok',
+      detail: (
+        <>
+          Inquiries from arctiv.ca/contact arrive in Inquiries and notify contact@arctiv.ca.
+          {data && (data.website.last_inquiry ? <> Last inquiry {ago(data.website.last_inquiry)}.</> : ' No inquiries yet.')}
+        </>
+      ),
+    },
   ]
+
   return (
-    <Card className="divide-y divide-ink-100">
-      {items.map((it) => {
-        const ok = checks[it.k]
-        return (
-          <div key={it.k} className="flex gap-3 p-4">
-            {ok ? <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" /> : <CircleDashed className="w-5 h-5 text-ink-300 shrink-0" />}
-            <div>
-              <p className="text-sm font-semibold text-ink-900 flex items-center gap-2">{it.title}{ok ? <Badge tone="green">Connected</Badge> : ok === false ? <Badge tone="red">Error</Badge> : null}</p>
-              <p className="text-xs text-ink-500 mt-1 leading-relaxed">{it.body}</p>
+    <Card>
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ink-100">
+        <p className="text-xs text-ink-500">
+          {loadError ? <span className="text-red-600">Couldn’t check: {loadError}</span> : data ? <>Checked {Date.now() - new Date(data.checked_at).getTime() < 60000 ? 'just now' : ago(data.checked_at)}</> : 'Checking connections…'}
+        </p>
+        <Button size="xs" variant="ghost" icon={<RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />} onClick={check} disabled={loading}>
+          Re-check
+        </Button>
+      </div>
+      <div className="divide-y divide-ink-100">
+        {items.map((it) => {
+          const b = STATUS_BADGE[it.status]
+          return (
+            <div key={it.k} className="flex gap-3 p-4">
+              {it.status === 'ok' ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+              ) : it.status === 'error' ? (
+                <AlertTriangle className="w-5 h-5 text-red-500 shrink-0" />
+              ) : (
+                <CircleDashed className={cn('w-5 h-5 text-ink-300 shrink-0', it.status === 'checking' && 'animate-spin')} />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-ink-900 flex items-center gap-2 flex-wrap">
+                  {it.title}
+                  <Badge tone={b.tone}>{b.label}</Badge>
+                  {it.k === 'stripe' && s?.ok && <Badge tone={s.mode === 'live' ? 'navy' : 'amber'}>{s.mode === 'live' ? 'Live' : 'Test mode'}</Badge>}
+                </p>
+                <p className="text-xs text-ink-500 mt-1 leading-relaxed">{it.detail}</p>
+                {it.setup && <p className="text-xs text-ink-500 mt-1.5 leading-relaxed [&_code]:text-ink-700 [&_code]:bg-ink-50 [&_code]:px-1 [&_code]:rounded">{it.setup}</p>}
+              </div>
+              {it.action && <div className="shrink-0 self-center">{it.action}</div>}
             </div>
-          </div>
-        )
-      })}
-      <div className="p-4 text-xs text-ink-500">Full setup steps are in <code className="text-ink-700">dashboard/README.md</code> in the repository.</div>
+          )
+        })}
+      </div>
     </Card>
   )
 }
