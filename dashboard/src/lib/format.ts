@@ -37,11 +37,16 @@ export const initials = (name?: string | null) =>
 export const titleCase = (s?: string | null) => (s ?? '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
 export const CLIENT_TYPES: Record<string, string> = {
-  private_owner: 'Private owner',
+  private_owner: 'Homeowner',
+  condo_unit_owner: 'Condo unit owner',
   condo_corporation: 'Condo corporation',
+  landlord: 'Landlord / rental owner',
+  tenant: 'Tenant / renter',
+  commercial: 'Commercial / business',
   property_manager: 'Property manager',
+  coop: 'Housing co-operative',
+  institutional: 'Institutional / public',
   insurer: 'Insurer / adjuster',
-  commercial: 'Commercial',
   other: 'Other',
 }
 
@@ -55,7 +60,16 @@ export const PAYMENT_METHODS: Record<string, string> = {
   other: 'Other',
 }
 
-export const LOSS_TYPES = ['Water damage', 'Fire & smoke damage', 'Mould', 'Storm damage', 'Sewage backup', 'Vandalism', 'Impact damage', 'Other']
+export const LOSS_TYPES = ['Water damage', 'Burst / frozen pipe', 'Sewer backup', 'Flood / groundwater', 'Roof leak', 'Fire & smoke damage', 'Mould', 'Storm / wind damage', 'Ice damming', 'Vandalism / break-in', 'Vehicle or impact damage', 'Asbestos / hazardous materials', 'Renovation (no loss)', 'Other']
+
+export const PROVINCES: [string, string][] = [['ON', 'Ontario'], ['QC', 'Quebec'], ['BC', 'British Columbia'], ['AB', 'Alberta'], ['MB', 'Manitoba'], ['SK', 'Saskatchewan'], ['NS', 'Nova Scotia'], ['NB', 'New Brunswick'], ['NL', 'Newfoundland and Labrador'], ['PE', 'Prince Edward Island'], ['YT', 'Yukon'], ['NT', 'Northwest Territories'], ['NU', 'Nunavut']]
+
+export const GTA_CITIES = ['Toronto', 'North York', 'Scarborough', 'Etobicoke', 'East York', 'York', 'Mississauga', 'Brampton', 'Vaughan', 'Markham', 'Richmond Hill', 'Oakville', 'Burlington', 'Milton', 'Pickering', 'Ajax', 'Whitby', 'Oshawa', 'Newmarket', 'Aurora', 'King City', 'Stouffville', 'Caledon', 'Georgina', 'Halton Hills', 'Hamilton']
+
+/** Common Canadian property insurers (type to search, or enter any other). */
+export const INSURERS = ['Intact Insurance', 'Aviva Canada', 'Desjardins Insurance', 'TD Insurance', 'The Co-operators', 'Economical Insurance', 'Definity Insurance', 'Wawanesa Insurance', 'RSA Canada', 'Gore Mutual', 'Allstate Canada', 'Belairdirect', 'CAA Insurance', 'Sonnet Insurance', 'Travelers Canada', 'Northbridge Insurance', 'Chubb Insurance', 'Zurich Canada', 'Pembridge Insurance', 'Unica Insurance', 'Portage Mutual', 'SGI Canada', 'Peel Mutual', 'Optimum Insurance', 'Square One Insurance', 'Lloyd’s (via broker)']
+
+export const UNITS = ['ea', 'hrs', 'days', 'sq ft', 'lin ft', 'cu yd', 'loads', 'lump sum', 'm²', 'week', 'month']
 
 export const SERVICES = ['Water Damage', 'Fire & Smoke Damage', 'Mould Remediation', 'Structural Drying', 'Storm Damage', 'Sewage Cleanup', 'Reconstruction', 'General Contracting', 'Renovation']
 

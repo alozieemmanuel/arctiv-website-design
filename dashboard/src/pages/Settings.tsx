@@ -2,14 +2,14 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, AlertTriangle } from 'lucide-react'
-import { Avatar, Badge, Button, Card, Field, Input, PageHeader, Select, Switch, Textarea } from '@/components/ui'
+import { Avatar, Badge, Button, Card, ComboInput, Field, Input, PageHeader, PhoneInput, Select, Switch, Textarea, formatPostal } from '@/components/ui'
 import { db } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
 import { isDemo } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth'
 import type { Company } from '@/lib/types'
 import { cn } from '@/lib/cn'
-import { ago } from '@/lib/format'
+import { GTA_CITIES, PROVINCES, ago } from '@/lib/format'
 
 const TABS = [
   { id: 'company', label: 'Company', icon: Building2 },
@@ -34,7 +34,11 @@ export function Settings() {
   const isAdmin = staff?.role === 'owner' || staff?.role === 'admin'
   const set = (k: keyof Company) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF((p) => (p ? { ...p, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value } : p))
   const flag = (k: keyof Company) => (v: boolean) => setF((p) => (p ? { ...p, [k]: v } : p))
+  const val = (k: keyof Company) => (v: string) => setF((p) => (p ? { ...p, [k]: v } : p))
   const save = async () => {
+    if (!f.company_name?.trim()) return toast.error('Company name is required')
+    if (!f.email?.trim() || !f.phone?.trim()) return toast.error('Company email and phone are required')
+    if (f.etransfer_enabled && !f.etransfer_email?.trim()) return toast.error('Add the e-Transfer email or turn e-Transfer off')
     setBusy(true)
     try {
       const { id: _id, ...rest } = f
@@ -65,22 +69,23 @@ export function Settings() {
           {!isAdmin && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Only owners and admins can change settings.</p>}
           {tab === 'company' && (
             <Card className="p-5">
-              <h3 className="text-sm font-semibold mb-4">Company profile</h3>
+              <h3 className="text-sm font-semibold">Company profile</h3>
+              <p className="text-xs text-ink-500 mt-0.5 mb-4">Shown on every invoice, document and email. <span className="text-red-500 font-semibold">*</span> required.</p>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Company name"><Input value={f.company_name} onChange={set('company_name')} /></Field>
+                <Field label="Company name" required error={!f.company_name?.trim()}><Input value={f.company_name} onChange={set('company_name')} /></Field>
                 <Field label="Legal name"><Input value={f.legal_name ?? ''} onChange={set('legal_name')} /></Field>
                 <Field label="Tagline" className="col-span-2"><Input value={f.tagline ?? ''} onChange={set('tagline')} /></Field>
-                <Field label="Email"><Input value={f.email ?? ''} onChange={set('email')} /></Field>
-                <Field label="Phone"><Input value={f.phone ?? ''} onChange={set('phone')} /></Field>
+                <Field label="Email" required><Input type="email" value={f.email ?? ''} onChange={set('email')} /></Field>
+                <Field label="Phone" required><PhoneInput value={f.phone ?? ''} onValue={val('phone')} /></Field>
                 <Field label="Website"><Input value={f.website ?? ''} onChange={set('website')} /></Field>
                 <Field label="HST registration #" hint="Required on invoices over $100 (CRA)"><Input value={f.hst_number ?? ''} onChange={set('hst_number')} placeholder="123456789 RT0001" /></Field>
                 <Field label="Street address" className="col-span-2"><Input value={f.address_line ?? ''} onChange={set('address_line')} /></Field>
                 <div className="col-span-2 grid grid-cols-3 gap-3">
-                  <Field label="City"><Input value={f.city ?? ''} onChange={set('city')} /></Field>
-                  <Field label="Province"><Input value={f.province ?? ''} onChange={set('province')} /></Field>
-                  <Field label="Postal code"><Input value={f.postal_code ?? ''} onChange={set('postal_code')} /></Field>
+                  <Field label="City"><ComboInput listId="company-city" options={GTA_CITIES} value={f.city ?? ''} onChange={set('city')} /></Field>
+                  <Field label="Province"><Select value={f.province ?? 'ON'} onChange={set('province')}>{PROVINCES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+                  <Field label="Postal code"><Input value={f.postal_code ?? ''} onChange={(e) => val('postal_code')(formatPostal(e.target.value))} placeholder="M5V 2T6" /></Field>
                 </div>
-                <Field label="Hub URL" hint="Public address of this app, used in email links (e.g. https://hub.arctiv.ca)" className="col-span-2"><Input value={f.app_url ?? ''} onChange={set('app_url')} placeholder="https://hub.arctiv.ca" /></Field>
+                <Field label="Dashboard URL" hint="Public address of this dashboard, used in email links" className="col-span-2"><Input value={f.app_url ?? ''} onChange={set('app_url')} placeholder="https://arctiv.ca/dashboard" /></Field>
               </div>
             </Card>
           )}
@@ -93,8 +98,8 @@ export function Settings() {
                   <Field label="Next invoice #"><Input type="number" value={f.next_invoice} onChange={set('next_invoice')} /></Field>
                   <Field label="Estimate prefix"><Input value={f.estimate_prefix} onChange={set('estimate_prefix')} /></Field>
                   <Field label="Next estimate #"><Input type="number" value={f.next_estimate} onChange={set('next_estimate')} /></Field>
-                  <Field label="Default tax %"><Input type="number" value={f.default_tax_rate} onChange={set('default_tax_rate')} /></Field>
-                  <Field label="Payment terms (days)"><Input type="number" value={f.default_terms_days} onChange={set('default_terms_days')} /></Field>
+                  <Field label="Default tax"><Select value={String(Number(f.default_tax_rate))} onChange={(e) => setF({ ...f, default_tax_rate: Number(e.target.value) })}><option value="13">HST 13% (ON)</option><option value="15">HST 15%</option><option value="5">GST 5%</option><option value="0">No tax</option></Select></Field>
+                  <Field label="Payment terms"><Select value={String(f.default_terms_days)} onChange={(e) => setF({ ...f, default_terms_days: Number(e.target.value) })}>{[0, 7, 15, 30, 45, 60].map((n) => <option key={n} value={n}>{n ? `Net ${n}` : 'Due on receipt'}</option>)}</Select></Field>
                   <Field label="Job # prefix"><Input value={f.job_prefix} onChange={set('job_prefix')} /></Field>
                   <Field label="Next job #"><Input type="number" value={f.next_job} onChange={set('next_job')} /></Field>
                 </div>
@@ -110,7 +115,7 @@ export function Settings() {
                 <Switch checked={f.etransfer_enabled} onChange={flag('etransfer_enabled')} label="Interac e-Transfer" description="Shows e-Transfer instructions on invoices" />
                 {f.etransfer_enabled && (
                   <div className="grid grid-cols-1 gap-3 pl-0">
-                    <Field label="e-Transfer email"><Input value={f.etransfer_email ?? ''} onChange={set('etransfer_email')} /></Field>
+                    <Field label="e-Transfer email" required><Input type="email" value={f.etransfer_email ?? ''} onChange={set('etransfer_email')} /></Field>
                     <Field label="Instructions"><Textarea rows={2} value={f.etransfer_instructions ?? ''} onChange={set('etransfer_instructions')} /></Field>
                   </div>
                 )}
@@ -128,7 +133,7 @@ export function Settings() {
                 <Field label="Certificate prefix"><Input value={f.cos_prefix} onChange={set('cos_prefix')} /></Field>
                 <Field label="Next certificate #"><Input type="number" value={f.next_cos} onChange={set('next_cos')} /></Field>
               </div>
-              <Field label="Consumer cancellation notice (private owners)" className="mt-3" hint="Printed on private-owner work authorizations when enabled. Based on Ontario's 10-day cooling-off rule for agreements signed at the consumer's home. Have your lawyer review this wording.">
+              <Field label="Consumer cancellation notice (homeowners, unit owners, landlords, tenants)" className="mt-3" hint="Printed on private-owner work authorizations when enabled. Based on Ontario's 10-day cooling-off rule for agreements signed at the consumer's home. Have your lawyer review this wording.">
                 <Textarea rows={5} value={f.consumer_notice ?? ''} onChange={set('consumer_notice')} />
               </Field>
             </Card>
@@ -141,7 +146,7 @@ export function Settings() {
               <div className="h-px bg-ink-100" />
               <Switch checked={f.reminders_enabled} onChange={flag('reminders_enabled')} label="Automatic payment reminders" description="Emails clients before and after the due date (per invoice toggle available)" />
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Days before due date"><Input type="number" value={f.reminder_days_before} onChange={set('reminder_days_before')} /></Field>
+                <Field label="Days before due date"><Select value={String(f.reminder_days_before)} onChange={(e) => setF({ ...f, reminder_days_before: Number(e.target.value) })}>{[0, 1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n ? `${n} day${n > 1 ? 's' : ''} before` : 'No reminder before'}</option>)}</Select></Field>
                 <Field label="Days after due date" hint="Comma separated, e.g. 1, 7, 14">
                   <Input value={(f.reminder_days_after ?? []).join(', ')} onChange={(e) => setF({ ...f, reminder_days_after: e.target.value.split(',').map((x) => parseInt(x.trim())).filter((n) => !isNaN(n)) })} />
                 </Field>

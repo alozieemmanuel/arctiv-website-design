@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { CheckCircle2, Download, FileSignature, ShieldCheck, Clock } from 'lucide-react'
 import { Button, Card, Spinner } from '@/components/ui'
-import { SignedDocument, ROLE_LABEL, docRoles } from '@/components/docs/SignedDocument'
+import { SignedDocument, docRoles } from '@/components/docs/SignedDocument'
+import { propertyType, roleLabel } from '@/lib/propertyTypes'
 import { SignDialog } from '@/components/SignaturePad'
 import { FitWidth } from '@/components/FitWidth'
 import { PublicShell, PublicState } from './PublicShell'
@@ -44,7 +45,7 @@ export function SignPage() {
   const { document: doc, company, signatures } = data
   const open = ['sent', 'viewed'].includes(doc.status)
   const pending = data.required_roles.filter((r) => !signatures.some((s) => s.role === r))
-  const condo = doc.variant === 'condo'
+  const pt = propertyType(doc.variant)
   const title = DOC_LABEL[doc.kind] === 'Certificate of Satisfaction' ? 'Certificate of Satisfaction and Direction of Payment' : DOC_LABEL[doc.kind]
 
   return (
@@ -75,7 +76,7 @@ export function SignPage() {
                   <div key={r} className="flex items-center gap-2.5 rounded-lg border border-ink-150 p-2.5">
                     {s ? <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /> : <Clock className="w-4 h-4 text-ink-300 shrink-0" />}
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-ink-800">{r === 'owner2' ? 'Owner 2' : ROLE_LABEL[r]}</p>
+                      <p className="text-xs font-medium text-ink-800">{roleLabel(r, doc.variant)}</p>
                       <p className="text-2xs text-ink-500 truncate">{s ? `Signed by ${s.name}` : mine ? 'Your signature is needed' : `${company.company_name} will countersign`}</p>
                     </div>
                     {!s && mine && open && <Button size="xs" variant="accent" onClick={() => setRole(r)}>Sign</Button>}
@@ -97,9 +98,9 @@ export function SignPage() {
       <SignDialog
         open={!!role}
         onClose={() => setRole(null)}
-        heading={`${doc.number} · ${role === 'owner2' ? 'Owner 2' : role ? ROLE_LABEL[role] : ''}`}
-        askTitle={condo}
-        consentText={`I have read this ${title.toLowerCase()}${condo ? ', am authorized to sign on behalf of the corporation,' : ''} and agree that my electronic signature is the legal equivalent of my handwritten signature.`}
+        heading={`${doc.number} · ${role ? roleLabel(role, doc.variant) : ''}`}
+        askTitle={pt.askTitle && role !== 'tenant' && role !== 'landlord'}
+        consentText={`I have read this ${title.toLowerCase()}${pt.askTitle ? ', am authorized to sign on behalf of the party named in it,' : ''} and agree that my electronic signature is the legal equivalent of my handwritten signature.`}
         onSubmit={async (r) => {
           try {
             const d = await db.rpc<Data>('sign_public_document', { p_token: token, p_role: role, p_name: r.name, p_title: r.title, p_image: r.image, p_method: r.method })

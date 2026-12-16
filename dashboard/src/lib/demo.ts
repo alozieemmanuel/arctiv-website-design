@@ -2,6 +2,7 @@
    localStorage. It mirrors the database triggers and public functions so the
    experience matches production. */
 import type { Backend } from './db'
+import { clientRoles } from './propertyTypes'
 import type { Company, Doc, Invoice, LineItem, Payment, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
@@ -209,8 +210,7 @@ const publicCompany = () => {
 }
 
 function requiredRoles(d: Doc) {
-  if (d.variant === 'condo') return d.kind === 'certificate' ? ['property_manager'] : ['corporation_rep']
-  return d.data.owner2_required ? ['owner1', 'owner2'] : ['owner1']
+  return clientRoles(d.kind, d.variant, d.data)
 }
 
 function publicInvoice(token: string) {

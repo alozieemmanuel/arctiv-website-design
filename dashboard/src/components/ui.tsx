@@ -69,18 +69,168 @@ export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLS
     </div>
   )
 }
-export function Field({ label, hint, children, className, required }: { label: string; hint?: ReactNode; children: ReactNode; className?: string; required?: boolean }) {
+export function Field({ label, hint, children, className, required, error }: { label: string; hint?: ReactNode; children: ReactNode; className?: string; required?: boolean; error?: boolean | string }) {
   return (
-    <label className={cn('block', className)}>
+    <label className={cn('block', error && 'field-error', className)}>
       <span className="label">
         {label}
-        {required && <span className="text-copper-500"> *</span>}
+        {required && <span className="text-red-500 font-semibold" aria-hidden> *</span>}
       </span>
       {children}
-      {hint && <span className="block text-2xs text-ink-400 mt-1">{hint}</span>}
+      {error ? (
+        <span className="block text-2xs text-red-600 mt-1">{typeof error === 'string' ? error : 'This field is required'}</span>
+      ) : hint ? (
+        <span className="block text-2xs text-ink-400 mt-1">{hint}</span>
+      ) : null}
     </label>
   )
 }
+
+/* ── Formatted inputs ───────────────────────────────────────────── */
+const groupThousands = (int: string) => int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+
+/** "1234.5" → "1,234.5" while typing (keeps a trailing dot / partial decimals). */
+export function formatAmountInput(raw: string, decimals = 2) {
+  let s = raw.replace(/[^\d.-]/g, '')
+  const neg = s.startsWith('-')
+  s = s.replace(/-/g, '')
+  const [int = '', ...rest] = s.split('.')
+  const hasDot = s.includes('.') && decimals > 0
+  const dec = rest.join('').slice(0, decimals)
+  const intClean = int.replace(/^0+(?=\d)/, '')
+  return (neg ? '-' : '') + groupThousands(intClean) + (hasDot ? '.' + dec : '')
+}
+const toNumber = (s: string) => {
+  const n = Number(s.replace(/,/g, ''))
+  return s.replace(/[,.-]/g, '') === '' || Number.isNaN(n) ? null : n
+}
+const fromNumber = (v: number | string | null | undefined, decimals: number) => {
+  if (v === null || v === undefined || v === '') return ''
+  const n = Number(v)
+  if (Number.isNaN(n)) return ''
+  return formatAmountInput(String(Math.round(n * 10 ** decimals) / 10 ** decimals), decimals)
+}
+
+/**
+ * Number input with thousands separators ("12,500.00"). Emits a number (or null when empty).
+ * `prefix` shows a currency sign inside the field.
+ */
+export function AmountInput({
+  value,
+  onValue,
+  decimals = 2,
+  prefix = '$',
+  suffix,
+  className,
+  allowNegative,
+  fixed = decimals === 2 && !!prefix,
+  ...p
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'prefix'> & {
+  value: number | string | null | undefined
+  onValue: (n: number | null) => void
+  decimals?: number
+  prefix?: string
+  suffix?: string
+  allowNegative?: boolean
+  /** Always show all decimals when not editing (money: 1,250.00). */
+  fixed?: boolean
+}) {
+  const display = (v: number | string | null | undefined) =>
+    fixed && v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v))
+      ? Number(v).toLocaleString('en-CA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+      : fromNumber(v, decimals)
+  const [text, setText] = useState(() => display(value))
+  const focused = useRef(false)
+  const ref = useRef<HTMLInputElement>(null)
+  // follow outside changes when the field isn't being edited
+  useEffect(() => {
+    if (!focused.current) setText(display(value))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, decimals, fixed])
+  return (
+    <div className="relative">
+      {prefix && <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-ink-400 pointer-events-none">{prefix}</span>}
+      <input
+        ref={ref}
+        inputMode="decimal"
+        autoComplete="off"
+        className={cn('input num text-right', prefix && 'pl-6', suffix && 'pr-8', className)}
+        value={text}
+        onFocus={(e) => {
+          focused.current = true
+          requestAnimationFrame(() => e.target.select())
+        }}
+        onBlur={() => {
+          focused.current = false
+          setText(display(toNumber(text)))
+        }}
+        onChange={(e) => {
+          const el = e.target
+          const caret = el.selectionStart ?? el.value.length
+          const digitsBefore = el.value.slice(0, caret).replace(/[^\d.]/g, '').length
+          let next = formatAmountInput(el.value, decimals)
+          if (!allowNegative) next = next.replace('-', '')
+          setText(next)
+          onValue(toNumber(next))
+          // restore caret after re-formatting
+          requestAnimationFrame(() => {
+            if (!ref.current) return
+            let i = 0
+            let seen = 0
+            while (i < next.length && seen < digitsBefore) {
+              if (/[\d.]/.test(next[i])) seen++
+              i++
+            }
+            ref.current.setSelectionRange(i, i)
+          })
+        }}
+        {...p}
+      />
+      {suffix && <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-ink-400 pointer-events-none">{suffix}</span>}
+    </div>
+  )
+}
+
+/** Canadian / US phone: (416) 555-0199, keeps an extension after "x". */
+export function formatPhone(raw: string) {
+  const [main, ext] = raw.split(/x|ext\.?/i)
+  let d = main.replace(/\D/g, '')
+  let cc = ''
+  if (d.length > 10 && d.startsWith('1')) {
+    cc = '+1 '
+    d = d.slice(1)
+  }
+  d = d.slice(0, 10)
+  let out = d
+  if (d.length > 6) out = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
+  else if (d.length > 3) out = `(${d.slice(0, 3)}) ${d.slice(3)}`
+  return cc + out + (ext !== undefined ? ` x${ext.replace(/\D/g, '')}` : '')
+}
+export const PhoneInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & { onValue: (v: string) => void }>(function PhoneInput({ onValue, className, ...p }, ref) {
+  return <input ref={ref} type="tel" inputMode="tel" autoComplete="tel" placeholder="(416) 555-0199" className={cn('input num', className)} onChange={(e) => onValue(formatPhone(e.target.value))} {...p} />
+})
+
+/** Canadian postal code A1A 1A1 (US ZIP passes through). */
+export function formatPostal(raw: string) {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (/^\d+$/.test(s)) return s.slice(0, 9).replace(/^(\d{5})(\d)/, '$1-$2')
+  return s.slice(0, 6).replace(/^(.{3})(.)/, '$1 $2')
+}
+
+/** Free-text input with a suggestions list (type or pick). */
+export const ComboInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { options: readonly string[]; listId: string }>(function ComboInput({ options, listId, className, ...p }, ref) {
+  return (
+    <>
+      <input ref={ref} list={listId} autoComplete="off" className={cn('input', className)} {...p} />
+      <datalist id={listId}>
+        {options.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
+    </>
+  )
+})
+
 export function Checkbox({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; description?: ReactNode }) {
   return (
     <label className="flex items-start gap-2.5 cursor-pointer group">
@@ -258,14 +408,19 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
   )
 }
 
-export function Dropdown({ trigger, children, align = 'right', width = 'w-48' }: { trigger: ReactNode; children: ReactNode; align?: 'left' | 'right'; width?: string }) {
+export function Dropdown({ trigger, children, align = 'right', width = 'w-56', className }: { trigger: ReactNode; children: ReactNode; align?: 'left' | 'right'; width?: string; className?: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const h = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('mousedown', h)
-    return () => document.removeEventListener('mousedown', h)
+    document.addEventListener('keydown', k)
+    return () => {
+      document.removeEventListener('mousedown', h)
+      document.removeEventListener('keydown', k)
+    }
   }, [open])
   return (
     <div className="relative" ref={ref}>
@@ -273,7 +428,12 @@ export function Dropdown({ trigger, children, align = 'right', width = 'w-48' }:
       {open && (
         <div
           onClick={() => setOpen(false)}
-          className={cn('absolute z-40 mt-1.5 bg-white rounded-xl shadow-pop border border-ink-150 p-1 animate-scale-in', width, align === 'right' ? 'right-0' : 'left-0')}
+          className={cn(
+            'absolute z-40 mt-2 bg-white rounded-xl shadow-pop border border-ink-150 p-1.5 animate-scale-in origin-top',
+            width,
+            align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
+            className,
+          )}
         >
           {children}
         </div>
@@ -281,13 +441,29 @@ export function Dropdown({ trigger, children, align = 'right', width = 'w-48' }:
     </div>
   )
 }
-export function MenuItem({ icon, children, onClick, danger }: { icon?: ReactNode; children: ReactNode; onClick?: () => void; danger?: boolean }) {
+export function MenuItem({ icon, children, onClick, danger, description }: { icon?: ReactNode; children: ReactNode; onClick?: () => void; danger?: boolean; description?: ReactNode }) {
   return (
-    <button onClick={onClick} className={cn('w-full flex items-center gap-2 px-2.5 h-8 rounded-lg text-sm text-left transition', danger ? 'text-red-600 hover:bg-red-50' : 'text-ink-700 hover:bg-ink-50')}>
-      {icon && <span className={cn('w-4 h-4 flex items-center justify-center', danger ? 'text-red-500' : 'text-ink-400')}>{icon}</span>}
-      {children}
+    <button
+      onClick={onClick}
+      className={cn(
+        'w-full flex items-center gap-2.5 px-2.5 rounded-lg text-sm text-left transition',
+        description ? 'py-2' : 'h-9',
+        danger ? 'text-red-600 hover:bg-red-50' : 'text-ink-700 hover:bg-ink-50 hover:text-ink-900',
+      )}
+    >
+      {icon && <span className={cn('w-4 h-4 shrink-0 flex items-center justify-center', danger ? 'text-red-500' : 'text-ink-400')}>{icon}</span>}
+      <span className="min-w-0">
+        <span className="block">{children}</span>
+        {description && <span className="block text-2xs text-ink-400 mt-0.5 leading-snug">{description}</span>}
+      </span>
     </button>
   )
+}
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return <div className="px-2.5 pt-2 pb-1.5 text-2xs font-semibold uppercase tracking-[0.08em] text-ink-400">{children}</div>
+}
+export function MenuDivider() {
+  return <div className="h-px bg-ink-100 my-1.5 -mx-1.5" />
 }
 
 export function KV({ label, children }: { label: string; children: ReactNode }) {

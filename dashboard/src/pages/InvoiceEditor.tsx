@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ArrowLeft, Plus, Trash2, Copy, Eye, Send, Save, GripVertical, UserPlus, ChevronDown, ChevronUp } from 'lucide-react'
-import { Button, Card, Checkbox, Field, IconButton, Input, Modal, Select, Switch, Textarea } from '@/components/ui'
+import { AmountInput, Button, Card, Checkbox, ComboInput, Field, IconButton, Input, Modal, PhoneInput, Select, Switch, Textarea } from '@/components/ui'
 import { ClientDialog } from '@/components/dialogs'
 import { InvoiceDocument } from '@/components/docs/InvoiceDocument'
 import { db, logActivity } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
 import { blankItem, computeTotals, lineTotal, uid } from '@/lib/calc'
-import { addDays, money, today } from '@/lib/format'
+import { UNITS, addDays, money, today } from '@/lib/format'
 import type { Client, Invoice, LineItem } from '@/lib/types'
 import { cn } from '@/lib/cn'
 
@@ -45,6 +45,7 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
   const [preview, setPreview] = useState(false)
   const [newClient, setNewClient] = useState(false)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [showErr, setShowErr] = useState(false)
 
   // initialise once data is ready
   useEffect(() => {
@@ -100,9 +101,20 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
     if (pr?.client_id && !f.client_id) pickClient(pr.client_id)
   }
 
+  const emailOk = !f.bill_to.email || f.bill_to.email.split(',').every((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim()))
+  const missing = [
+    !f.bill_to?.name?.trim() && 'Bill-to name',
+    andSendNeedsEmail(f) && 'Email',
+    !f.issue_date && 'Issue date',
+    !f.due_date && (isEst ? 'Valid until' : 'Due date'),
+    !f.items.some((i) => i.description.trim()) && 'At least one line item',
+  ].filter(Boolean) as string[]
   const save = async (andSend: boolean) => {
-    if (!f.bill_to?.name) return toast.error('Choose a client or enter a bill-to name')
-    if (!f.items.some((i) => i.description.trim())) return toast.error('Add at least one line item')
+    const miss = missing.filter((m) => m !== 'Email' || andSend)
+    if (miss.length || !emailOk) {
+      setShowErr(true)
+      return toast.error(!emailOk && !miss.length ? 'Check the email address' : `Please fill in: ${miss.join(', ')}`)
+    }
     setBusy(andSend ? 'send' : 'save')
     try {
       const { id: _id, subtotal: _s, discount_total: _d, tax_total: _t, total: _tt, holdback_total: _h, balance: _b, amount_paid: _a, ...rest } = f as Invoice
@@ -169,10 +181,10 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
                   {clientProjects.map((p) => <option key={p.id} value={p.id}>{p.job_number} · {p.name}</option>)}
                 </Select>
               </Field>
-              <Field label="Bill-to name" required><Input value={f.bill_to.name ?? ''} onChange={(e) => set('bill_to', { ...f.bill_to, name: e.target.value })} /></Field>
+              <Field label="Bill-to name" required error={showErr && !f.bill_to.name?.trim()}><Input value={f.bill_to.name ?? ''} onChange={(e) => set('bill_to', { ...f.bill_to, name: e.target.value })} placeholder="Person or company being billed" /></Field>
               <Field label="Attention / contact"><Input value={f.bill_to.contact ?? ''} onChange={(e) => set('bill_to', { ...f.bill_to, contact: e.target.value })} /></Field>
-              <Field label="Email" hint="Where the invoice link is sent"><Input value={f.bill_to.email ?? ''} onChange={(e) => set('bill_to', { ...f.bill_to, email: e.target.value })} /></Field>
-              <Field label="Phone"><Input value={f.bill_to.phone ?? ''} onChange={(e) => set('bill_to', { ...f.bill_to, phone: e.target.value })} /></Field>
+              <Field label="Email" required hint="Needed to send. Separate several with commas." error={showErr && (!emailOk ? 'Enter a valid email address' : !f.bill_to.email?.trim() ? 'Needed to send the invoice' : false)}><Input type="email" inputMode="email" value={f.bill_to.email ?? ''} onChange={(e) => set('bill_to', { ...f.bill_to, email: e.target.value })} placeholder="client@email.com" /></Field>
+              <Field label="Phone"><PhoneInput value={f.bill_to.phone ?? ''} onValue={(v) => set('bill_to', { ...f.bill_to, phone: v })} /></Field>
               <Field label="Billing address" className="sm:col-span-2"><Input value={f.bill_to.address ?? ''} onChange={(e) => set('bill_to', { ...f.bill_to, address: e.target.value })} /></Field>
             </div>
           </Card>
@@ -182,13 +194,13 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
             <h3 className="text-sm font-semibold mb-3">Details</h3>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <Field label={`${label} #`} hint={!existing ? 'Assigned automatically' : undefined}><Input value={f.number} onChange={(e) => set('number', e.target.value)} placeholder="Auto" /></Field>
-              <Field label="Issue date"><Input type="date" value={f.issue_date} onChange={(e) => set('issue_date', e.target.value)} /></Field>
-              <Field label={isEst ? 'Valid until' : 'Due date'}><Input type="date" value={f.due_date ?? ''} onChange={(e) => set('due_date', e.target.value)} /></Field>
+              <Field label="Issue date" required error={showErr && !f.issue_date}><Input type="date" value={f.issue_date} onChange={(e) => set('issue_date', e.target.value)} /></Field>
+              <Field label={isEst ? 'Valid until' : 'Due date'} required error={showErr && !f.due_date}><Input type="date" value={f.due_date ?? ''} min={f.issue_date} onChange={(e) => set('due_date', e.target.value)} /></Field>
               <Field label="PO / reference #"><Input value={f.po_number ?? ''} onChange={(e) => set('po_number', e.target.value)} /></Field>
             </div>
-            {!isEst && (
+            {(
               <div className="flex flex-wrap gap-1.5 mt-2.5">
-                {[['On receipt', 0], ['Net 7', 7], ['Net 15', 15], ['Net 30', 30], ['Net 45', 45]].map(([l, d]) => (
+                {(isEst ? [['14 days', 14], ['30 days', 30], ['60 days', 60], ['90 days', 90]] : [['On receipt', 0], ['Net 7', 7], ['Net 15', 15], ['Net 30', 30], ['Net 45', 45]]).map(([l, d]) => (
                   <button key={l} onClick={() => set('due_date', addDays(Number(d), new Date(f.issue_date + 'T12:00:00')))} className="h-6 px-2 rounded-md text-2xs font-medium bg-ink-100 text-ink-600 hover:bg-ink-150">{l}</button>
                 ))}
               </div>
@@ -206,10 +218,10 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
                 <thead>
                   <tr>
                     <th className="th w-6 pl-3 pr-0" />
-                    <th className="th pl-2">Description</th>
-                    <th className="th w-[86px] text-right">Qty</th>
+                    <th className="th pl-2">Description <span className="text-red-500">*</span></th>
+                    <th className="th w-[90px] text-right">Qty</th>
                     <th className="th w-[78px]">Unit</th>
-                    <th className="th w-[110px] text-right">Rate</th>
+                    <th className="th w-[120px] text-right">Rate</th>
                     <th className="th w-[56px] text-center">Tax</th>
                     <th className="th w-[110px] text-right">Amount</th>
                     <th className="th w-[64px]" />
@@ -220,12 +232,16 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
                     <tr key={it.id} className="group align-top">
                       <td className="pl-3 pt-3.5 text-ink-300"><GripVertical className="w-3.5 h-3.5" /></td>
                       <td className="px-2 py-2">
-                        <Input value={it.description} onChange={(e) => setItem(idx, { description: e.target.value })} placeholder="Item or service" className="font-medium" />
+                        <ComboInput listId="item-presets" options={PRESETS.map((p) => p.description)} value={it.description} onChange={(e) => {
+                          const v = e.target.value
+                          const preset = PRESETS.find((p) => p.description === v)
+                          setItem(idx, preset && !Number(it.rate) ? { description: v, unit: preset.unit ?? '', rate: preset.rate } : { description: v })
+                        }} placeholder="Type or pick a service" className={cn('font-medium', showErr && idx === 0 && !f.items.some((i) => i.description.trim()) && 'border-red-300 bg-red-50/30')} />
                         {(expanded[it.id] || it.details) && <Textarea rows={2} value={it.details ?? ''} onChange={(e) => setItem(idx, { details: e.target.value })} placeholder="Additional details (shown under the item)" className="mt-1.5 text-xs" />}
                       </td>
-                      <td className="px-1 py-2"><Input type="number" step="any" value={it.qty} onChange={(e) => setItem(idx, { qty: e.target.value as unknown as number })} className="text-right num" /></td>
-                      <td className="px-1 py-2"><Input value={it.unit ?? ''} onChange={(e) => setItem(idx, { unit: e.target.value })} placeholder="ea" /></td>
-                      <td className="px-1 py-2"><Input type="number" step="0.01" value={it.rate} onChange={(e) => setItem(idx, { rate: e.target.value as unknown as number })} className="text-right num" /></td>
+                      <td className="px-1 py-2"><AmountInput prefix="" fixed={false} value={it.qty} onValue={(n) => setItem(idx, { qty: n ?? 0 })} /></td>
+                      <td className="px-1 py-2"><ComboInput listId="units" options={UNITS} value={it.unit ?? ''} onChange={(e) => setItem(idx, { unit: e.target.value })} placeholder="ea" /></td>
+                      <td className="px-1 py-2"><AmountInput value={it.rate} onValue={(n) => setItem(idx, { rate: n ?? 0 })} /></td>
                       <td className="px-1 py-2 text-center pt-3.5"><div className="inline-block"><Checkbox checked={it.taxable !== false} onChange={(v) => setItem(idx, { taxable: v })} label="" /></div></td>
                       <td className="px-3 py-2 pt-[15px] text-right text-sm num font-semibold text-ink-900">{money(lineTotal(it))}</td>
                       <td className="pr-2 py-2">
@@ -263,7 +279,7 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-600">Discount</span>
                 <div className="flex items-center gap-1">
-                  <Input type="number" value={f.discount_value} onChange={(e) => set('discount_value', e.target.value as unknown as number)} className="w-[72px] h-7 text-right num" />
+                  <div className="w-[96px]"><AmountInput prefix={f.discount_type === 'amount' ? '$' : ''} suffix={f.discount_type === 'percent' ? '%' : undefined} value={f.discount_value} onValue={(n) => set('discount_value', n ?? 0)} className="h-7" /></div>
                   <Select value={f.discount_type} onChange={(e) => set('discount_type', e.target.value as 'amount')} className="h-7 w-[58px] text-xs"><option value="amount">$</option><option value="percent">%</option></Select>
                 </div>
               </div>
@@ -295,8 +311,8 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
               </>
             )}
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <Field label="Holdback %" hint="Ontario Construction Act"><Input type="number" value={f.holdback_pct} onChange={(e) => set('holdback_pct', e.target.value as unknown as number)} /></Field>
-              <Field label="Deposit %" hint={isEst ? 'Requested on approval' : 'Shown on estimate'}><Input type="number" value={f.deposit_pct} onChange={(e) => set('deposit_pct', e.target.value as unknown as number)} /></Field>
+              <Field label="Holdback" hint="Ontario Construction Act"><Select value={String(Number(f.holdback_pct))} onChange={(e) => set('holdback_pct', Number(e.target.value))}><option value="0">None</option><option value="10">10% holdback</option><option value="5">5%</option></Select></Field>
+              <Field label="Deposit" hint={isEst ? 'Requested on approval' : 'Shown on estimate'}><Select value={String(Number(f.deposit_pct))} onChange={(e) => set('deposit_pct', Number(e.target.value))}>{[0, 10, 20, 25, 30, 40, 50].map((n) => <option key={n} value={n}>{n ? `${n}%` : 'None'}</option>)}{![0, 10, 20, 25, 30, 40, 50].includes(Number(f.deposit_pct)) && <option value={f.deposit_pct}>{f.deposit_pct}%</option>}</Select></Field>
             </div>
           </Card>
         </div>
@@ -312,6 +328,11 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
       <ClientDialog open={newClient} onClose={() => setNewClient(false)} onSaved={(c) => setF((p) => (p ? { ...p, client_id: c.id, bill_to: billTo(c) } : p))} />
     </>
   )
+}
+
+/** Sending needs somewhere to send to. */
+function andSendNeedsEmail(f: { bill_to: { email?: string } }) {
+  return !f.bill_to.email?.trim()
 }
 
 function billTo(c: Client) {
