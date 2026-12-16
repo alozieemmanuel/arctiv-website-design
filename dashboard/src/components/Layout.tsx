@@ -5,6 +5,7 @@ import {
   Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from './Logo'
+import { roleLabel } from '@/lib/roles'
 import { TourProvider, useTour } from './Tour'
 import { Avatar, Button, Dropdown, IconButton } from './ui'
 import { useAuth } from '@/lib/auth'
@@ -110,7 +111,6 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   )
 }
 
-const ROLE_NAME: Record<string, string> = { owner: 'Owner', admin: 'Administrator', member: 'Team member' }
 
 function UserCard() {
   const { staff, session, signOut } = useAuth()
@@ -121,7 +121,7 @@ function UserCard() {
         <Avatar name={name} className="w-8 h-8 text-xs" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-ink-900 truncate leading-tight">{name}</p>
-          <p className="text-2xs text-ink-500 truncate mt-0.5">{isDemo ? 'Demo account' : ROLE_NAME[staff?.role ?? 'member']}</p>
+          <p className="text-2xs text-ink-500 truncate mt-0.5">{isDemo ? 'Demo account' : roleLabel(staff?.role)}</p>
         </div>
         <IconButton label="Sign out" onClick={signOut} className="w-8 h-8 hover:text-red-600 hover:bg-red-50">
           <LogOut className="w-4 h-4" />

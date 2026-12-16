@@ -224,9 +224,14 @@ export interface Staff {
   id: string
   email: string
   full_name?: string | null
-  role: 'owner' | 'admin' | 'member'
+  role: 'owner' | 'super_admin' | 'admin' | 'member'
   active: boolean
   created_at: string
+  /** Set when the person was invited by email */
+  invited_at?: string | null
+  invited_by?: string | null
+  /** Set once they have finished joining (null while an invitation is pending) */
+  joined_at?: string | null
 }
 
 export interface Company {

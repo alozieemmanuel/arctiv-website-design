@@ -18,12 +18,15 @@ import { Payments } from '@/pages/Payments'
 import { Settings } from '@/pages/Settings'
 import { PayPage } from '@/pages/public/PayPage'
 import { SignPage } from '@/pages/public/SignPage'
+import { Welcome } from '@/pages/Welcome'
 
 function Protected() {
   const { ready, session, staff, signOut } = useAuth()
   if (isDemo) return <Layout />
   if (!ready) return <div className="min-h-screen flex items-center justify-center"><Spinner className="w-6 h-6" /></div>
   if (!session) return <Navigate to="/login" replace />
+  // Invited but not finished joining yet: choose a name and password first
+  if (staff && !staff.joined_at) return <Navigate to="/welcome" replace />
   if (!staff?.active)
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
@@ -44,6 +47,7 @@ export default function App() {
       <BrowserRouter basename={basePath || undefined}>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/welcome" element={<Welcome />} />
           <Route path="/pay/:token" element={<PayPage />} />
           <Route path="/sign/:token" element={<SignPage />} />
           <Route element={<Protected />}>
