@@ -13,7 +13,7 @@ interface AuthState {
 
 const Ctx = createContext<AuthState>({ ready: false, session: null, staff: null, signOut: async () => {}, refresh: async () => {} })
 
-const demoStaff: Staff = { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: '' }
+const demoStaff: Staff = { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: '', joined_at: '2026-06-01T12:00:00Z' }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(isDemo)
@@ -33,7 +33,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await loadStaff(data.session)
       setReady(true)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      // A password-reset link signs the person in: send them to choose a new password
+      if (e === 'PASSWORD_RECOVERY' && !location.pathname.endsWith('/welcome')) location.replace(appUrl('/welcome?reset=1'))
       setSession(s)
       loadStaff(s)
     })

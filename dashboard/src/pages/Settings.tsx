@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, AlertTriangle } from 'lucide-react'
-import { Avatar, Badge, Button, Card, ComboInput, Field, Input, PageHeader, PhoneInput, Select, Switch, Textarea, formatPostal } from '@/components/ui'
+import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, AlertTriangle, UserPlus, ShieldCheck, Check } from 'lucide-react'
+import { Avatar, Badge, Button, Card, ComboInput, Field, Input, Modal, PageHeader, PhoneInput, Select, Switch, Textarea, formatPostal } from '@/components/ui'
+import { Confirm } from '@/components/dialogs'
+import { ROLES, RANK, canManage, grantableRoles, isAdminRole, roleLabel, type Role } from '@/lib/roles'
 import { db } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
 import { isDemo } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth'
-import type { Company } from '@/lib/types'
+import type { Company, Staff } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { GTA_CITIES, PROVINCES, ago } from '@/lib/format'
 
@@ -31,7 +33,7 @@ export function Settings() {
     if (company && !f) setF(company)
   }, [company, f])
   if (!f) return null
-  const isAdmin = staff?.role === 'owner' || staff?.role === 'admin'
+  const isAdmin = isAdminRole(staff?.role)
   const set = (k: keyof Company) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF((p) => (p ? { ...p, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value } : p))
   const flag = (k: keyof Company) => (v: boolean) => setF((p) => (p ? { ...p, [k]: v } : p))
   const val = (k: keyof Company) => (v: string) => setF((p) => (p ? { ...p, [k]: v } : p))
@@ -66,7 +68,7 @@ export function Settings() {
           ))}
         </nav>
         <div className="space-y-4 max-w-3xl">
-          {!isAdmin && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Only owners and admins can change settings.</p>}
+          {!isAdmin && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Only owners, super admins and admins can change settings.</p>}
           {tab === 'company' && (
             <Card className="p-5">
               <h3 className="text-sm font-semibold">Company profile</h3>
@@ -153,7 +155,7 @@ export function Settings() {
               </div>
             </Card>
           )}
-          {tab === 'team' && <Team isAdmin={isAdmin} />}
+          {tab === 'team' && <Team />}
           {tab === 'integrations' && <Integrations />}
         </div>
       </div>
@@ -161,44 +163,166 @@ export function Settings() {
   )
 }
 
-function Team({ isAdmin }: { isAdmin: boolean }) {
+function Team() {
   const { data: staff } = useTable('staff')
   const { staff: me } = useAuth()
-  const update = async (id: string, patch: Record<string, unknown>) => {
+  const [inviting, setInviting] = useState(false)
+  const [removing, setRemoving] = useState<Staff | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const canInvite = isAdminRole(me?.role)
+  const sorted = [...staff].sort((a, b) => RANK[b.role] - RANK[a.role] || (a.full_name || a.email).localeCompare(b.full_name || b.email))
+
+  const update = async (s: Staff, patch: Partial<Staff>, msg: string) => {
     try {
-      await db.update('staff', id, patch)
+      await db.update('staff', s.id, patch)
       invalidate('staff')
-      toast.success('Team member updated')
+      toast.success(msg)
     } catch (e) {
       toast.error((e as Error).message)
     }
   }
+  const call = async (s: Staff, action: 'resend' | 'remove', msg: string) => {
+    setBusyId(s.id)
+    try {
+      await db.invoke('team', { action, id: s.id })
+      invalidate('staff')
+      toast.success(msg)
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   return (
-    <Card>
-      <div className="px-5 pt-4 pb-3">
-        <h3 className="text-sm font-semibold">Team</h3>
-        <p className="text-xs text-ink-500 mt-0.5">People sign up from the login page. Anyone with an @arctiv.ca email is approved automatically; approve everyone else here.</p>
-      </div>
-      <table className="w-full">
-        <thead><tr><th className="th">Member</th><th className="th">Role</th><th className="th">Access</th></tr></thead>
-        <tbody>
-          {staff.map((s) => (
-            <tr key={s.id}>
-              <td className="td"><div className="flex items-center gap-2.5"><Avatar name={s.full_name || s.email} /><div><div className="font-medium">{s.full_name}{s.id === me?.id && <span className="text-ink-400 font-normal"> (you)</span>}</div><div className="text-xs text-ink-500">{s.email}</div></div></div></td>
-              <td className="td w-40">
-                <Select value={s.role} disabled={!isAdmin || s.id === me?.id} onChange={(e) => update(s.id, { role: e.target.value })} className="h-7 text-xs">
-                  <option value="owner">Owner</option><option value="admin">Admin</option><option value="member">Member</option>
-                </Select>
-              </td>
-              <td className="td w-40">
-                {s.active ? <Badge tone="green" dot>Active</Badge> : <Badge tone="amber" dot>Pending</Badge>}
-                {isAdmin && s.id !== me?.id && <button className="ml-2 text-xs text-copper-600 hover:underline" onClick={() => update(s.id, { active: !s.active })}>{s.active ? 'Revoke' : 'Approve'}</button>}
-              </td>
-            </tr>
+    <>
+      <Card>
+        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+          <div>
+            <h3 className="text-sm font-semibold">Team</h3>
+            <p className="text-xs text-ink-500 mt-0.5">Invite people by email. They get a link from contact@arctiv.ca, verify their email and choose their own password.</p>
+          </div>
+          {canInvite && <Button variant="primary" size="sm" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setInviting(true)}>Invite member</Button>}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead><tr><th className="th">Member</th><th className="th">Role</th><th className="th">Status</th><th className="th text-right">Actions</th></tr></thead>
+            <tbody>
+              {sorted.map((s) => {
+                const manage = canManage(me, s)
+                const invited = !s.joined_at && !!s.invited_at
+                return (
+                  <tr key={s.id}>
+                    <td className="td"><div className="flex items-center gap-2.5"><Avatar name={s.full_name || s.email} /><div className="min-w-0"><div className="font-medium truncate">{s.full_name || s.email}{s.id === me?.id && <span className="text-ink-400 font-normal"> (you)</span>}</div><div className="text-xs text-ink-500 truncate">{s.email}</div></div></div></td>
+                    <td className="td w-44">
+                      {manage ? (
+                        <Select value={s.role} onChange={(e) => update(s, { role: e.target.value as Role }, `${s.full_name || s.email} is now ${roleLabel(e.target.value)}`)} className="h-7 text-xs" aria-label={`Role for ${s.email}`}>
+                          {grantableRoles(me?.role).map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                        </Select>
+                      ) : (
+                        <span className={cn('text-xs font-medium', s.role === 'owner' ? 'text-copper-700' : 'text-ink-700')}>{roleLabel(s.role)}</span>
+                      )}
+                    </td>
+                    <td className="td w-40">
+                      {invited ? (
+                        <div><Badge tone="blue" dot>Invited</Badge><div className="text-2xs text-ink-400 mt-1">Sent {ago(s.invited_at!)}</div></div>
+                      ) : s.active ? <Badge tone="green" dot>Active</Badge> : <Badge tone="amber" dot>{s.joined_at && s.role !== 'member' ? 'No access' : 'Waiting for approval'}</Badge>}
+                    </td>
+                    <td className="td text-right whitespace-nowrap">
+                      {manage && (
+                        <div className="inline-flex items-center gap-3 text-xs">
+                          {invited ? (
+                            <>
+                              <button className="text-copper-600 hover:underline disabled:opacity-50" disabled={busyId === s.id} onClick={() => call(s, 'resend', `Invitation sent again to ${s.email}`)}>Resend</button>
+                              <button className="text-red-600 hover:underline disabled:opacity-50" disabled={busyId === s.id} onClick={() => setRemoving(s)}>Cancel invite</button>
+                            </>
+                          ) : (
+                            <>
+                              <button className="text-copper-600 hover:underline" onClick={() => update(s, { active: !s.active }, s.active ? `Access paused for ${s.email}` : `${s.email} can now sign in`)}>{s.active ? 'Pause access' : 'Approve'}</button>
+                              <button className="text-red-600 hover:underline disabled:opacity-50" disabled={busyId === s.id} onClick={() => setRemoving(s)}>Remove</button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <h3 className="text-sm font-semibold">Access levels</h3>
+        <p className="text-xs text-ink-500 mt-0.5 mb-4">Nobody can give a level above their own or change someone above them, and Arctiv Hub always keeps at least one owner.</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {ROLES.map((r) => (
+            <div key={r.value} className={cn('rounded-xl border p-3.5', r.value === me?.role ? 'border-copper-300 bg-copper-50/40' : 'border-ink-150')}>
+              <div className="flex items-center gap-2"><ShieldCheck className={cn('w-4 h-4', r.value === 'owner' ? 'text-copper-500' : 'text-ink-400')} /><span className="text-sm font-semibold text-ink-900">{r.label}</span>{r.value === me?.role && <span className="text-2xs text-copper-700 font-medium">You</span>}</div>
+              <p className="text-xs text-ink-600 mt-1.5">{r.summary}</p>
+              <ul className="mt-2 space-y-1">{r.can.map((c) => <li key={c} className="flex gap-1.5 text-2xs text-ink-500"><Check className="w-3 h-3 mt-0.5 text-emerald-500 shrink-0" />{c}</li>)}</ul>
+            </div>
           ))}
-        </tbody>
-      </table>
-    </Card>
+        </div>
+      </Card>
+
+      <InviteDialog open={inviting} onClose={() => setInviting(false)} />
+      <Confirm
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        title={removing?.joined_at ? `Remove ${removing.full_name || removing.email}?` : `Cancel the invitation for ${removing?.email}?`}
+        message={removing?.joined_at ? 'They will no longer be able to sign in. Clients, documents and invoices they created stay in Arctiv Hub.' : 'The link in their email will stop working. You can invite them again later.'}
+        confirmLabel={removing?.joined_at ? 'Remove' : 'Cancel invite'}
+        onConfirm={async () => { if (removing) await call(removing, 'remove', removing.joined_at ? `${removing.email} was removed` : 'Invitation cancelled') }}
+      />
+    </>
+  )
+}
+
+function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { staff: me } = useAuth()
+  const roles = grantableRoles(me?.role)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<Role>('member')
+  const [busy, setBusy] = useState(false)
+  const [tried, setTried] = useState(false)
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  const close = () => { setName(''); setEmail(''); setRole('member'); setTried(false); onClose() }
+  const send = async () => {
+    setTried(true)
+    if (!emailOk) return
+    setBusy(true)
+    try {
+      await db.invoke('team', { action: 'invite', email: email.trim(), full_name: name.trim(), role })
+      invalidate('staff')
+      toast.success(`Invitation sent to ${email.trim()}`)
+      close()
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const picked = ROLES.find((r) => r.value === role)
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title="Invite a team member"
+      subtitle="They'll get an email from contact@arctiv.ca to verify their address and finish signing up."
+      footer={<><Button variant="ghost" onClick={close}>Cancel</Button><Button variant="primary" icon={<Send className="w-3.5 h-3.5" />} loading={busy} onClick={send}>Send invitation</Button></>}
+    >
+      <div className="space-y-3">
+        <Field label="Full name" hint="Optional. They can change it when they join."><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Arctiv Services" autoFocus /></Field>
+        <Field label="Email" required error={tried && !emailOk ? 'Enter a valid email address' : undefined}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@arctiv.ca" onKeyDown={(e) => e.key === 'Enter' && send()} /></Field>
+        <Field label="Access level" required>
+          <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>{roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</Select>
+        </Field>
+        {picked && <p className="text-xs text-ink-600 bg-ink-50 rounded-lg px-3 py-2">{picked.summary}</p>}
+      </div>
+    </Modal>
   )
 }
 

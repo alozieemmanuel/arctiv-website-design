@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.integrations]
 verify_jwt = false
+
+[functions.team]
+verify_jwt = true

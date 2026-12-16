@@ -3,7 +3,7 @@
    experience matches production. */
 import type { Backend } from './db'
 import { clientRoles } from './propertyTypes'
-import type { Company, Doc, Invoice, LineItem, Payment, Tables, TableName } from './types'
+import type { Company, Doc, Invoice, LineItem, Payment, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
 const KEY = 'arctiv-hub-demo-v1'
@@ -152,7 +152,11 @@ function seed(): DB {
     company_settings: [company],
     clients, projects, invoices, payments, documents, inquiries, activity,
     signatures: [sig('d1', 'corporation_rep', 'Amanda Liu', 'Property Manager'), sig('d1', 'arctiv_rep', 'Arctiv Representative'), sig('d2', 'owner1', 'Daniel Mensah'), sig('d2', 'owner2', 'Priya Mensah'), sig('d2', 'arctiv_rep', 'Arctiv Representative'), sig('d4', 'property_manager', 'Amanda Liu'), sig('d4', 'arctiv_rep', 'Arctiv Representative')],
-    staff: [{ id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200) }],
+    staff: [
+      { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200), joined_at: iso(200) },
+      { id: 'demo-staff-2', email: 'daniel.okafor@arctiv.ca', full_name: 'Daniel Okafor', role: 'admin', active: true, created_at: iso(150), joined_at: iso(150) },
+      { id: 'demo-staff-3', email: 'priya.shah@arctiv.ca', full_name: 'Priya Shah', role: 'member', active: true, created_at: iso(90), joined_at: iso(90) },
+    ],
   }
 }
 
@@ -328,6 +332,21 @@ export const demoBackend: Backend = {
   },
   async invoke(fn, body) {
     await sleep(500)
+    if (fn === 'team') {
+      const b = body as { action: string; id?: string; email?: string; full_name?: string; role?: Staff['role'] }
+      if (b.action === 'invite') {
+        const email = String(b.email).trim().toLowerCase()
+        if (state.staff.some((x) => x.email.toLowerCase() === email)) throw new Error(`${email} is already on the team`)
+        state.staff.push({ id: uid(), email, full_name: b.full_name || email.split('@')[0], role: b.role ?? 'member', active: true, created_at: now(), invited_at: now(), joined_at: null })
+      } else if (b.action === 'resend') {
+        const m = state.staff.find((x) => x.id === b.id)
+        if (m) m.invited_at = now()
+      } else if (b.action === 'remove') {
+        state.staff = state.staff.filter((x) => x.id !== b.id)
+      }
+      save()
+      return { ok: true } as never
+    }
     if (fn === 'integrations') {
       if ((body as { action?: string }).action === 'test-email') return { ok: true, to: 'contact@arctiv.ca' } as never
       return {

@@ -47,7 +47,7 @@ export function Login() {
           body: `We sent a confirmation link to ${email}. Click it, then sign in below.${email.toLowerCase().endsWith('@arctiv.ca') ? '' : ' An administrator will approve your access.'}`,
         })
       } else {
-        const { error } = await a.resetPasswordForEmail(email, { redirectTo: appUrl('/settings?tab=profile') })
+        const { error } = await a.resetPasswordForEmail(email, { redirectTo: appUrl('/welcome?reset=1') })
         if (error) throw error
         setMode('password')
         setNotice({ title: 'Password reset email sent', body: `If ${email} has an account, you'll get a link to set a new password.` })
