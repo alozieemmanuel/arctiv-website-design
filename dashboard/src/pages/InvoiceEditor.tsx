@@ -32,9 +32,9 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
   const [params] = useSearchParams()
   const nav = useNavigate()
   const { company } = useCompany()
-  const { data: clients } = useTable('clients')
-  const { data: projects } = useTable('projects')
-  const { data: invoices } = useTable('invoices')
+  const { data: clients, loading: loadingClients } = useTable('clients')
+  const { data: projects, loading: loadingProjects } = useTable('projects')
+  const { data: invoices, loading: loadingInvoices } = useTable('invoices')
   const existing = id ? invoices.find((i) => i.id === id) : undefined
   const fromEstimate = params.get('from') ? invoices.find((i) => i.id === params.get('from')) : undefined
   const kind: 'invoice' | 'estimate' = existing?.kind ?? routeKind ?? 'invoice'
@@ -50,6 +50,8 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
   // initialise once data is ready
   useEffect(() => {
     if (f || !company) return
+    // Wait for the lists, so a converted estimate or a preselected client fills in the bill-to
+    if (loadingClients || loadingProjects || loadingInvoices) return
     if (id && !existing) return
     if (existing) return setF({ ...existing, items: existing.items.map((i) => ({ ...i, id: i.id || uid() })) })
     const projectId = params.get('project') ?? fromEstimate?.project_id ?? null
@@ -80,9 +82,10 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
       source_estimate_id: fromEstimate?.id ?? null,
     }
     const c = clients.find((x) => x.id === clientId)
-    if (c) base.bill_to = billTo(c)
+    if (fromEstimate && Object.values(fromEstimate.bill_to ?? {}).some(Boolean)) base.bill_to = { ...fromEstimate.bill_to }
+    else if (c) base.bill_to = billTo(c)
     setF(base)
-  }, [company, existing, id, clients, projects, fromEstimate, params, kind, isEst, f])
+  }, [company, existing, id, clients, projects, fromEstimate, params, kind, isEst, f, loadingClients, loadingProjects, loadingInvoices])
 
   const totals = useMemo(() => (f ? computeTotals(f) : null), [f])
   if (!f || !totals) return null
