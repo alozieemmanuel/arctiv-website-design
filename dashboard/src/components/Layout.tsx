@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Inbox, Users, HardHat, FileText, Receipt, CreditCard, ClipboardSignature, BadgeCheck, Settings,
-  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, type LucideIcon,
+  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from './Logo'
+import { TourProvider, useTour } from './Tour'
 import { Avatar, Button, Dropdown, IconButton } from './ui'
 import { useAuth } from '@/lib/auth'
 import { useTable } from '@/lib/store'
@@ -14,9 +15,22 @@ import { ago } from '@/lib/format'
 import { cn } from '@/lib/cn'
 
 export function Layout() {
+  return (
+    <TourProvider>
+      <Shell />
+    </TourProvider>
+  )
+}
+
+function Shell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const loc = useLocation()
+  const { step } = useTour()
   useEffect(() => setMobileOpen(false), [loc.pathname])
+  // During the tour, slide the sidebar in on small screens when a step points at it
+  useEffect(() => {
+    if (window.innerWidth < 1024) setMobileOpen(!!step?.sidebar)
+  }, [step])
 
   return (
     <div className="min-h-screen bg-white flex">
@@ -40,25 +54,25 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const newCount = inquiries.filter((i) => i.status === 'new').length
   const awaiting = docs.filter((d) => ['sent', 'viewed'].includes(d.status)).length
 
-  const sections: { title?: string; items: { to: string; label: string; icon: typeof Inbox; count?: number; end?: boolean; external?: boolean }[] }[] = [
+  const sections: { title?: string; tour?: string; items: { to: string; label: string; icon: typeof Inbox; count?: number; end?: boolean; external?: boolean; tour?: string }[] }[] = [
     { items: [
-      { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-      { to: '/inquiries', label: 'Inquiries', icon: Inbox, count: newCount },
+      { to: '/', label: 'Overview', icon: LayoutDashboard, end: true, tour: 'nav-overview' },
+      { to: '/inquiries', label: 'Inquiries', icon: Inbox, count: newCount, tour: 'nav-inquiries' },
     ] },
-    { title: 'Clients & jobs', items: [
+    { title: 'Clients & jobs', tour: 'sec-clients', items: [
       { to: '/clients', label: 'Clients', icon: Users },
       { to: '/projects', label: 'Projects', icon: HardHat },
     ] },
-    { title: 'Billing', items: [
+    { title: 'Billing', tour: 'sec-billing', items: [
       { to: '/estimates', label: 'Estimates', icon: FileText },
       { to: '/invoices', label: 'Invoices', icon: Receipt },
       { to: '/payments', label: 'Payments', icon: CreditCard },
     ] },
-    { title: 'Documents', items: [
+    { title: 'Documents', tour: 'sec-documents', items: [
       { to: '/authorizations', label: 'Work Authorizations', icon: ClipboardSignature, count: awaiting || undefined },
       { to: '/certificates', label: 'Certificates', icon: BadgeCheck },
     ] },
-    { title: 'System', items: [
+    { title: 'System', tour: 'sec-system', items: [
       { to: '/settings', label: 'Settings', icon: Settings },
       { to: 'https://arctiv.ca', label: 'Website', icon: Globe, external: true },
     ] },
@@ -72,16 +86,16 @@ function Sidebar({ onClose }: { onClose: () => void }) {
       </div>
       <nav className="flex-1 overflow-y-auto scroll-thin px-3 py-3 space-y-4">
         {sections.map((s, i) => (
-          <div key={i}>
+          <div key={i} data-tour={s.tour}>
             {s.title && <div className="px-2.5 mb-1 text-2xs font-semibold uppercase tracking-[0.09em] text-ink-400">{s.title}</div>}
             <div className="space-y-0.5">
               {s.items.map((it) => it.external ? (
-                <a key={it.to} href={it.to} target="_blank" rel="noreferrer" className="nav-link">
+                <a key={it.to} href={it.to} target="_blank" rel="noreferrer" className="nav-link" data-tour={it.tour}>
                   <it.icon className="w-4 h-4 text-ink-400" strokeWidth={1.9} />
                   <span className="flex-1">{it.label}</span>
                 </a>
               ) : (
-                <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => cn('nav-link', isActive && 'active')}>
+                <NavLink key={it.to} to={it.to} end={it.end} data-tour={it.tour} className={({ isActive }) => cn('nav-link', isActive && 'active')}>
                   <it.icon className="w-4 h-4 text-ink-400" strokeWidth={1.9} />
                   <span className="flex-1">{it.label}</span>
                   {!!it.count && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-copper-500 text-white text-[10px] font-bold flex items-center justify-center num">{it.count}</span>}
@@ -103,7 +117,7 @@ function UserCard() {
   const name = staff?.full_name || session?.user?.user_metadata?.full_name || staff?.email || 'Arctiv team'
   return (
     <div className="p-3 border-t border-ink-100">
-      <div className="flex items-center gap-2.5 rounded-xl bg-ink-50/80 border border-ink-150 p-2">
+      <div data-tour="user-card" className="flex items-center gap-2.5 rounded-xl bg-ink-50/80 border border-ink-150 p-2">
         <Avatar name={name} className="w-8 h-8 text-xs" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-ink-900 truncate leading-tight">{name}</p>
@@ -142,6 +156,7 @@ function activityIcon(action: string): { icon: LucideIcon; tone: string } {
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const nav = useNavigate()
+  const tour = useTour()
   const { data: activity } = useTable('activity')
   const [seen, setSeen] = useState(() => localStorage.getItem('arctiv-seen') ?? '')
   const recent = useMemo(() => activity.filter((a) => a.actor !== 'staff').slice(0, 12), [activity])
@@ -163,10 +178,13 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         </div>
       )}
       <div className="flex-1" />
+      <IconButton label="Take the tour" data-tour="tour-button" onClick={tour.start} className="w-9 h-9">
+        <CircleHelp className="w-[18px] h-[18px]" />
+      </IconButton>
       <Dropdown
         width="w-[340px]"
         className="p-2"
-        trigger={<Button variant="accent" icon={<Plus className="w-3.5 h-3.5" />}>Create<ChevronDown className="w-3 h-3 opacity-70 -mr-0.5" /></Button>}
+        trigger={<Button data-tour="create" variant="accent" icon={<Plus className="w-3.5 h-3.5" />}>Create<ChevronDown className="w-3 h-3 opacity-70 -mr-0.5" /></Button>}
       >
         {CREATE.map((g, gi) => (
           <div key={g.group} className={cn(gi > 0 && 'mt-1 pt-1 border-t border-ink-100')}>
@@ -189,7 +207,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         width="w-[360px]"
         className="p-0 overflow-hidden"
         trigger={
-          <button className="relative w-9 h-9 rounded-lg flex items-center justify-center text-ink-500 hover:bg-ink-100" aria-label="Notifications">
+          <button data-tour="notifications" className="relative w-9 h-9 rounded-lg flex items-center justify-center text-ink-500 hover:bg-ink-100" aria-label="Notifications">
             <Bell className="w-[18px] h-[18px]" />
             {unread > 0 && <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-copper-500 ring-2 ring-white text-[9.5px] font-bold text-white flex items-center justify-center num">{unread > 9 ? '9+' : unread}</span>}
           </button>
