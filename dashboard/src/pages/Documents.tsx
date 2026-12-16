@@ -87,8 +87,8 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
   const nav = useNavigate()
   const { company } = useCompany()
   const { data: docs } = useTable('documents')
-  const { data: clients } = useTable('clients')
-  const { data: projects } = useTable('projects')
+  const { data: clients, loading: loadingClients } = useTable('clients')
+  const { data: projects, loading: loadingProjects } = useTable('projects')
   const existing = id ? docs.find((d) => d.id === id) : undefined
   const kind = existing?.kind ?? routeKind ?? 'work_authorization'
   const m = META[kind]
@@ -111,12 +111,12 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
       return setReady(true)
     }
     const pid = params.get('project')
-    if (pid && !projects.length) return
+    if (pid && (loadingProjects || loadingClients)) return
     if (pid) applyProject(pid)
     else setD(kind === 'work_authorization' ? { emergency_mitigation: true, include_consumer_notice: true, request_direct_payment: true } : { date_completed: today(), direction_type: 'direct' })
     setReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [existing, id, projects, ready])
+  }, [existing, id, projects, ready, loadingProjects, loadingClients])
 
   const applyClient = (cid: string | null, base: DocData = d) => {
     setClientId(cid)
