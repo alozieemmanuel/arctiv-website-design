@@ -30,6 +30,8 @@ export default {
         drift: { '0%, 100%': { transform: 'translate(0, 0) scale(1)' }, '50%': { transform: 'translate(-60px, -40px) scale(1.12)' } },
         'grid-pan': { from: { backgroundPosition: '0 0' }, to: { backgroundPosition: '48px 48px' } },
         ping: { '75%, 100%': { transform: 'scale(2.2)', opacity: '0' } },
+        'ping-soft': { '0%': { transform: 'scale(1)', opacity: '0.9' }, '80%, 100%': { transform: 'scale(1.06)', opacity: '0' } },
+        fade: { from: { opacity: '0' }, to: { opacity: '1' } },
       },
       animation: {
         'fade-in': 'fade-in .25s ease-out',
@@ -38,6 +40,8 @@ export default {
         drift: 'drift 14s ease-in-out infinite',
         'grid-pan': 'grid-pan 6s linear infinite',
         ping: 'ping 1.6s cubic-bezier(0,0,.2,1) infinite',
+        'ping-slow': 'ping-soft 1.8s cubic-bezier(0,0,.2,1) infinite',
+        fade: 'fade .3s ease-out both',
       },
     },
   },

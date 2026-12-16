@@ -27,6 +27,7 @@
   }
   textarea.input { @apply h-auto py-2 leading-relaxed; }
   .label { @apply block text-xs font-medium text-ink-600 mb-1; }
+  .field-error .input { @apply border-red-300 bg-red-50/30 focus:border-red-400 focus:ring-red-500/10; }
   .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
   .scroll-thin::-webkit-scrollbar-thumb { @apply bg-ink-200 rounded-full; }
   .scroll-thin::-webkit-scrollbar-track { background: transparent; }
@@ -48,8 +49,8 @@
   font-size: 10.5px;
   line-height: 1.5;
 }
-.doc-field { border: 1px solid #E2E8F0; border-radius: 5px; padding: 5px 8px; min-height: 26px; background: rgba(255,255,255,.7); font-size: 11px; color: #0F172A; }
-.doc-label { font-size: 8.5px; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 3px; }
+.doc-field { border-bottom: 1px solid #CBD5E1; padding: 2px 1px 4px; min-height: 22px; font-size: 11px; font-weight: 500; color: #0B1F3A; }
+.doc-label { font-size: 7.5px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2px; }
 
 @media print {
   @page { size: letter; margin: 0; }

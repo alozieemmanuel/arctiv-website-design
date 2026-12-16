@@ -4,6 +4,7 @@ import { admin, APP_URL, cors, json, NOTIFY_EMAIL } from '../_shared/util.ts'
 import { brandedEmail, sendMail } from '../_shared/email.ts'
 
 const LABEL: Record<string, string> = { work_authorization: 'Work Authorization', certificate: 'Certificate of Satisfaction' }
+const ROLE: Record<string, string> = { owner1: 'Owner', owner2: 'Second owner', corporation_rep: 'Corporation representative', property_manager: 'Property manager', tenant: 'Tenant', landlord: 'Landlord consent', signatory: 'Authorized signer', arctiv_rep: 'Arctiv' }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -26,7 +27,8 @@ Deno.serve(async (req) => {
         subject: `✍️ Signed: ${LABEL[d.kind]} ${d.number}`,
         html: brandedEmail({
           company, eyebrow: 'Document signed', title: `${LABEL[d.kind]} ${d.number} is fully signed`,
-          rows: (sigs ?? []).map((s) => [s.role.replace(/_/g, ' '), `${s.name} · ${new Date(s.signed_at).toLocaleString('en-CA')}`]),
+          intro: 'Every required signature is in. The signed copy is saved in Arctiv Hub.',
+          rows: (sigs ?? []).map((s) => [ROLE[s.role] ?? s.role.replace(/_/g, ' '), `${s.name} · ${new Date(s.signed_at).toLocaleString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}`]),
           cta: { label: 'Open in Arctiv Hub', url: `${base}/${d.kind === 'certificate' ? 'certificates' : 'authorizations'}/${d.id}` },
         }),
       })

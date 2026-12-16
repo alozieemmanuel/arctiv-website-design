@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Users, Plus, Pencil, Mail, Phone, MapPin, ArrowLeft, Receipt, HardHat, ClipboardSignature, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Avatar, Badge, Button, Card, CardHeader, Empty, KV, PageHeader, SearchInput, Tabs } from '@/components/ui'
+import { Avatar, Badge, Button, Card, CardHeader, Empty, KV, PageHeader, SearchInput, Select, type Tone } from '@/components/ui'
 import { StatusBadge } from '@/components/StatusBadge'
 import { ClientDialog, Confirm, ProjectDialog } from '@/components/dialogs'
 import { invalidate, useRow, useTable } from '@/lib/store'
 import { db } from '@/lib/db'
 import { CLIENT_TYPES, DOC_LABEL, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
+
+const TYPE_TONE: Record<string, Tone> = { condo_corporation: 'navy', condo_unit_owner: 'navy', coop: 'navy', insurer: 'violet', property_manager: 'blue', landlord: 'copper', tenant: 'amber', commercial: 'green', institutional: 'green' }
 
 export function Clients() {
   const nav = useNavigate()
@@ -41,10 +43,10 @@ export function Clients() {
 
   return (
     <>
-      <PageHeader title="Clients" subtitle="Homeowners, condo corporations, property managers and insurers." actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setOpen(true)}>New client</Button>} />
+      <PageHeader title="Clients" subtitle="Homeowners, condos, landlords, tenants, businesses, property managers and insurers." actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setOpen(true)}>New client</Button>} />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-ink-100">
-          <Tabs value={type} onChange={setType} items={[{ value: 'all', label: 'All', count: clients.length }, { value: 'private_owner', label: 'Owners' }, { value: 'condo_corporation', label: 'Condo corps' }, { value: 'property_manager', label: 'Property mgrs' }, { value: 'insurer', label: 'Insurers' }, { value: 'commercial', label: 'Commercial' }]} />
+          <div className="w-56"><Select value={type} onChange={(e) => setType(e.target.value)}><option value="all">All client types ({clients.length})</option>{Object.entries(CLIENT_TYPES).map(([k, v]) => { const n = clients.filter((c) => c.type === k).length; return <option key={k} value={k}>{v}{n ? ` (${n})` : ''}</option> })}</Select></div>
           <SearchInput value={q} onChange={setQ} placeholder="Search clients…" className="w-full sm:w-64" />
         </div>
         {!loading && rows.length === 0 ? (
@@ -59,7 +61,7 @@ export function Clients() {
                   return (
                     <tr key={c.id} className="tr-link" onClick={() => nav(`/clients/${c.id}`)}>
                       <td className="td"><div className="flex items-center gap-2.5"><Avatar name={c.name} /><div className="min-w-0"><div className="font-medium text-ink-900">{c.name}</div><div className="text-xs text-ink-500 truncate">{[c.city, c.province].filter(Boolean).join(', ')}</div></div></div></td>
-                      <td className="td"><Badge tone={c.type === 'condo_corporation' ? 'navy' : c.type === 'insurer' ? 'violet' : c.type === 'property_manager' ? 'blue' : 'gray'}>{CLIENT_TYPES[c.type]}</Badge></td>
+                      <td className="td"><Badge tone={TYPE_TONE[c.type] ?? 'gray'}>{CLIENT_TYPES[c.type]}</Badge></td>
                       <td className="td hidden md:table-cell text-ink-600"><div>{c.contact_name || '—'}</div><div className="text-xs text-ink-400">{c.email}</div></td>
                       <td className="td text-right num">{s.jobs}</td>
                       <td className="td text-right num">{money(s.billed)}</td>
@@ -120,7 +122,7 @@ export function ClientDetail() {
             {c.address_line && <p className="flex items-start gap-2 py-1.5 text-sm text-ink-700"><MapPin className="w-3.5 h-3.5 text-ink-400 mt-0.5" />{[c.address_line, c.city, c.province, c.postal_code].filter(Boolean).join(', ')}</p>}
             <div className="h-px bg-ink-100 my-2" />
             <KV label="Contact">{c.contact_name}{c.contact_title ? ` · ${c.contact_title}` : ''}</KV>
-            {c.type === 'condo_corporation' && <KV label="Corporation #">{c.corporation_number}</KV>}
+            {c.corporation_number && <KV label={c.type === 'coop' ? 'Registration #' : 'Corporation #'}>{c.corporation_number}</KV>}
             {c.management_company && <KV label="Management">{c.management_company}</KV>}
             <KV label="Client since">{fmtDate(c.created_at)}</KV>
             {c.notes && <p className="text-xs text-ink-500 mt-2 whitespace-pre-line bg-ink-50 rounded-lg p-2.5">{c.notes}</p>}

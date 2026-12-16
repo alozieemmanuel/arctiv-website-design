@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Plus, ClipboardSignature, BadgeCheck, ArrowLeft, Building2, Home, Save, Send, Printer, Pencil, Link2, ExternalLink, MoreHorizontal, Trash2, Ban, Copy, ShieldCheck } from 'lucide-react'
-import { Button, Card, Checkbox, Dropdown, Empty, Field, Input, MenuItem, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui'
+import { Plus, ClipboardSignature, BadgeCheck, ArrowLeft, Save, Send, Printer, Pencil, Link2, ExternalLink, MoreHorizontal, Trash2, Ban, Copy, ShieldCheck } from 'lucide-react'
+import { AmountInput, Button, Card, Checkbox, ComboInput, Dropdown, Empty, Field, Input, MenuItem, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Confirm, SendDialog } from '@/components/dialogs'
 import { SignDialog } from '@/components/SignaturePad'
-import { SignedDocument, docRoles, ROLE_LABEL } from '@/components/docs/SignedDocument'
+import { SignedDocument, docRoles } from '@/components/docs/SignedDocument'
+import { FIELD_LABEL, PROPERTY_TYPES, PT, SIGNER_TITLES, SIGNING_CAPACITY, VARIANT_FOR_CLIENT, clientRoles, docPartyName, propertyType, roleLabel, type PartyField } from '@/lib/propertyTypes'
 import { Timeline, publicUrl } from './InvoiceView'
 import { db, logActivity } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
-import { LOSS_TYPES, ago, fmtDate, today } from '@/lib/format'
+import { INSURERS, LOSS_TYPES, ago, fmtDate, today } from '@/lib/format'
 import type { Doc, DocData, DocKind, DocVariant } from '@/lib/types'
 import { cn } from '@/lib/cn'
 
@@ -19,7 +20,7 @@ const META: Record<DocKind, { title: string; plural: string; path: string; icon:
   certificate: { title: 'Certificate of Satisfaction', plural: 'Certificates of Satisfaction', path: 'certificates', icon: BadgeCheck, blurb: 'Completion sign-off and direction of payment to the insurer.' },
 }
 
-const docName = (d: Doc) => d.data.corporation_name || d.data.owner_names || '—'
+const docName = (d: Doc) => docPartyName(d)
 
 /* ── List ──────────────────────────────────────────────────────── */
 export function DocumentList({ kind }: { kind: DocKind }) {
@@ -52,7 +53,7 @@ export function DocumentList({ kind }: { kind: DocKind }) {
                   <tr key={d.id} className="tr-link" onClick={() => nav(`/${m.path}/${d.id}`)}>
                     <td className="td font-medium text-ink-900">{d.number}</td>
                     <td className="td text-ink-800">{docName(d)}</td>
-                    <td className="td"><span className="inline-flex items-center gap-1.5 text-xs text-ink-600">{d.variant === 'condo' ? <Building2 className="w-3.5 h-3.5 text-ink-400" /> : <Home className="w-3.5 h-3.5 text-ink-400" />}{d.variant === 'condo' ? 'Condo corp.' : 'Private owner'}</span></td>
+                    <td className="td"><TypeTag variant={d.variant} /></td>
                     <td className="td hidden lg:table-cell text-ink-500 max-w-[240px] truncate">{d.data.loss_address || d.data.service_address}</td>
                     <td className="td hidden md:table-cell text-ink-500">{d.data.claim_number || '—'}</td>
                     <td className="td"><StatusBadge status={d.status} /></td>
@@ -69,6 +70,17 @@ export function DocumentList({ kind }: { kind: DocKind }) {
 }
 
 /* ── Editor ────────────────────────────────────────────────────── */
+type ErrKey = string
+const PARTY_PH: Partial<Record<PartyField, string>> = {
+  owner_contact: '(416) 555-0199 · name@email.com',
+  pm_contact: '(416) 555-0199 · manager@company.ca',
+  landlord_contact: '(416) 555-0199 · landlord@email.com',
+  unit_number: 'Unit 1204',
+  corporation_name: 'TSCC No. 2417',
+  po_reference: 'PO-48213',
+  occupants: 'Units 2 and 3 (tenants notified)',
+}
+
 export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
   const { id } = useParams()
   const [params] = useSearchParams()
@@ -86,6 +98,7 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
   const [d, setD] = useState<DocData>({})
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState<'save' | 'send' | null>(null)
+  const [showErr, setShowErr] = useState(false)
 
   useEffect(() => {
     if (ready) return
@@ -109,14 +122,16 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
     setClientId(cid)
     const c = clients.find((x) => x.id === cid)
     if (!c) return
-    const condo = c.type === 'condo_corporation'
-    setVariant(condo ? 'condo' : 'private')
+    const v = VARIANT_FOR_CLIENT[c.type] ?? 'private'
+    setVariant(v)
     const contact = [c.phone, c.email].filter(Boolean).join(' · ')
+    const pt = PT[v]
     setD({
       ...base,
-      ...(condo
-        ? { corporation_name: c.corporation_number || c.name, management_company: c.management_company ?? '', pm_contact: contact, signer_title: c.contact_title ?? 'Property Manager' }
-        : { owner_names: c.name, owner_contact: contact }),
+      ...(pt.partyKey === 'corporation_name' ? { corporation_name: c.corporation_number || c.name } : { owner_names: c.name }),
+      ...(pt.fields.includes('pm_contact') ? { pm_contact: contact, management_company: c.management_company ?? base.management_company ?? '' } : { owner_contact: contact }),
+      ...(pt.fields.includes('signer_title') ? { signer_title: c.contact_title ?? base.signer_title ?? '' } : {}),
+      ...(v === 'condo_unit' && c.management_company ? { management_company: c.management_company } : {}),
     })
   }
   const applyProject = (pid: string | null) => {
@@ -132,7 +147,7 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
       type_of_loss: p.loss_type ?? '',
       date_of_loss: p.date_of_loss ?? '',
       ...(kind === 'work_authorization'
-        ? { loss_address: p.loss_address ?? '', po_reference: p.po_number ?? '', emergency_mitigation: d.emergency_mitigation ?? true, include_consumer_notice: true, request_direct_payment: true }
+        ? { loss_address: p.loss_address ?? '', po_reference: p.po_number ?? d.po_reference ?? '', emergency_mitigation: d.emergency_mitigation ?? true, include_consumer_notice: true, request_direct_payment: true }
         : { service_address: p.loss_address ?? '', po_number: p.po_number ?? '', date_completed: p.completion_date ?? today(), direction_type: 'direct' as const }),
     }
     if (p.client_id) applyClient(p.client_id, base)
@@ -140,9 +155,40 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
   }
 
   const set = (k: keyof DocData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setD((p) => ({ ...p, [k]: e.target.value }))
+  const val = (k: keyof DocData) => (v: string) => setD((p) => ({ ...p, [k]: v }))
   const flag = (k: keyof DocData) => (v: boolean) => setD((p) => ({ ...p, [k]: v }))
 
+  const pt = PT[variant]
+  const isWA = kind === 'work_authorization'
+  const missing = useMemo(() => {
+    const req: [ErrKey, string, unknown][] = [
+      [pt.partyKey, pt.partyLabel, d[pt.partyKey]],
+      ...pt.required.map((f) => [f, FIELD_LABEL[f], d[f]] as [ErrKey, string, unknown]),
+      ...(isWA
+        ? ([
+            ['loss_address', 'Loss address', d.loss_address],
+            ['type_of_loss', 'Type of loss', d.type_of_loss],
+            ['date_of_loss', 'Date of loss', d.date_of_loss],
+            ['work_type', 'Work authorized', d.emergency_mitigation || d.permanent_repairs],
+            ['scope', 'Work to be done', d.scope],
+          ] as [ErrKey, string, unknown][])
+        : ([
+            ['service_address', 'Service address', d.service_address],
+            ['type_of_loss', 'Type of loss', d.type_of_loss],
+            ['date_completed', 'Date work completed', d.date_completed],
+          ] as [ErrKey, string, unknown][])),
+    ]
+    return req.filter(([, , v]) => !(typeof v === 'string' ? v.trim() : v)).map(([k, label]) => ({ k, label }))
+  }, [d, pt, isWA])
+  const err = (k: ErrKey) => showErr && missing.some((x) => x.k === k)
+  const req = (k: ErrKey) => pt.required.includes(k as PartyField) || k === pt.partyKey
+
   const save = async (andSend: boolean) => {
+    if (missing.length) {
+      setShowErr(true)
+      toast.error(`Please fill in: ${missing.map((x) => x.label).join(', ')}`)
+      return
+    }
     setBusy(andSend ? 'send' : 'save')
     try {
       const payload = { kind, variant, client_id: clientId, project_id: projectId, data: d }
@@ -159,9 +205,17 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
   }
 
   if (!ready) return null
-  const condo = variant === 'condo'
-  const preview: Doc = { id: '', number: existing?.number ?? '', status: 'draft', kind, variant, data: d, public_token: '', created_at: '' }
+  const preview: Doc = { id: '', number: existing?.number ?? '', status: 'draft', kind, variant, data: d, public_token: '', created_at: new Date().toISOString() }
   const signable = existing && existing.status !== 'draft'
+
+  const partyInput = (f: PartyField) => {
+    const common = { value: (d[f] as string) ?? '', placeholder: PARTY_PH[f] }
+    if (f === 'signing_capacity')
+      return <Select value={d.signing_capacity ?? ''} onChange={set('signing_capacity')}><option value="">Owner (default)</option>{SIGNING_CAPACITY.slice(1).map((s) => <option key={s}>{s}</option>)}</Select>
+    if (f === 'signer_title') return <ComboInput listId="signer-titles" options={SIGNER_TITLES} {...common} onChange={set(f)} placeholder="Property Manager" />
+    return <Input {...common} onChange={set(f)} />
+  }
+  const fieldLabel = (f: PartyField) => (f === 'corporation_name' && pt.partyKey === 'owner_names' ? 'Condominium corporation' : FIELD_LABEL[f])
 
   return (
     <>
@@ -169,7 +223,7 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
         <div>
           <Link to={existing ? `/${m.path}/${existing.id}` : `/${m.path}`} className="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-800 mb-2"><ArrowLeft className="w-3 h-3" /> Back</Link>
           <h1 className="h-display text-[19px] font-bold">{existing ? `Edit ${existing.number}` : `New ${m.title.toLowerCase()}`}</h1>
-          {signable && <p className="text-xs text-amber-700 mt-1">This document was already sent. Edits will be visible on the client link.</p>}
+          {signable ? <p className="text-xs text-amber-700 mt-1">This document was already sent. Edits will be visible on the client link.</p> : <p className="text-xs text-ink-500 mt-1">Fields marked <span className="text-red-500 font-semibold">*</span> are required.</p>}
         </div>
         <div className="flex gap-2">
           <Button icon={<Save className="w-3.5 h-3.5" />} loading={busy === 'save'} onClick={() => save(false)}>{existing ? 'Save' : 'Save draft'}</Button>
@@ -177,69 +231,69 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 2xl:grid-cols-[500px_1fr] xl:grid-cols-[460px_1fr] gap-5 items-start">
+      <div className="grid grid-cols-1 2xl:grid-cols-[540px_1fr] xl:grid-cols-[500px_1fr] gap-5 items-start">
         <div className="space-y-4">
           <Card className="p-4">
-            <p className="label">Property type</p>
-            <div className="grid grid-cols-2 gap-2">
-              {(['private', 'condo'] as const).map((v) => (
-                <button key={v} onClick={() => setVariant(v)} className={cn('flex items-center gap-2.5 p-3 rounded-xl border text-left transition', variant === v ? 'border-copper-400 bg-copper-50/60 ring-[3px] ring-copper-500/10' : 'border-ink-200 hover:border-ink-300')}>
-                  <span className={cn('w-8 h-8 rounded-lg flex items-center justify-center', variant === v ? 'bg-copper-500 text-white' : 'bg-ink-100 text-ink-500')}>{v === 'condo' ? <Building2 className="w-4 h-4" /> : <Home className="w-4 h-4" />}</span>
-                  <span><span className="block text-sm font-semibold">{v === 'condo' ? 'Condominium corp.' : 'Private owner'}</span><span className="block text-2xs text-ink-500">{v === 'condo' ? 'Signed by property manager' : 'Signed by owner(s)'}</span></span>
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3 mt-3">
-              <Field label="Client"><Select value={clientId ?? ''} onChange={(e) => applyClient(e.target.value || null)}><option value="">— Select —</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-              <Field label="Project" hint="Prefills claim & loss details"><Select value={projectId ?? ''} onChange={(e) => applyProject(e.target.value || null)}><option value="">— Select —</option>{projects.filter((p) => !clientId || p.client_id === clientId).map((p) => <option key={p.id} value={p.id}>{p.job_number} · {p.name}</option>)}</Select></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Client" hint="Fills in the names and contacts"><Select value={clientId ?? ''} onChange={(e) => applyClient(e.target.value || null)}><option value="">— Select a client —</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
+              <Field label="Project" hint="Fills in the claim and loss details"><Select value={projectId ?? ''} onChange={(e) => applyProject(e.target.value || null)}><option value="">— Select a project —</option>{projects.filter((p) => !clientId || p.client_id === clientId).map((p) => <option key={p.id} value={p.id}>{p.job_number} · {p.name}</option>)}</Select></Field>
             </div>
           </Card>
 
           <Card className="p-4">
-            <h3 className="text-sm font-semibold mb-3">Project details</h3>
+            <div className="flex items-baseline justify-between mb-2.5">
+              <h3 className="text-sm font-semibold">Property type <span className="text-red-500">*</span></h3>
+              <span className="text-2xs text-ink-400">Sets who signs and the wording</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {PROPERTY_TYPES.map((t) => {
+                const on = variant === t.id
+                return (
+                  <button key={t.id} type="button" onClick={() => setVariant(t.id)} title={t.description} className={cn('flex flex-col items-start gap-1.5 p-2.5 rounded-xl border text-left transition', on ? 'border-copper-400 bg-copper-50/70 ring-[3px] ring-copper-500/10' : 'border-ink-200 hover:border-ink-300 hover:bg-ink-50/60')}>
+                    <span className={cn('w-7 h-7 rounded-lg flex items-center justify-center', on ? 'bg-copper-500 text-white' : 'bg-ink-100 text-ink-500')}><t.icon className="w-3.5 h-3.5" /></span>
+                    <span className="text-xs font-semibold text-ink-900 leading-tight">{t.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="text-2xs text-ink-500 mt-2.5 leading-relaxed bg-ink-50 rounded-lg px-2.5 py-2"><b className="text-ink-700">{pt.label}:</b> {pt.description}. Signed by {clientRoles(kind, variant, d).map((r) => roleLabel(r, variant).toLowerCase()).join(' and ')}, then countersigned by Arctiv.</p>
+          </Card>
+
+          <Card className="p-4">
+            <h3 className="text-sm font-semibold mb-3">Property & parties</h3>
             <div className="grid grid-cols-2 gap-3">
-              {condo ? (
-                <>
-                  <Field label="Corporation name & number" className="col-span-2"><Input value={d.corporation_name ?? ''} onChange={set('corporation_name')} placeholder="TSCC No. 2417" /></Field>
-                  <Field label="Management company" className="col-span-2"><Input value={d.management_company ?? ''} onChange={set('management_company')} /></Field>
-                  {kind === 'work_authorization' && (
-                    <>
-                      <Field label="Property manager phone / email" className="col-span-2"><Input value={d.pm_contact ?? ''} onChange={set('pm_contact')} /></Field>
-                      <Field label="Signer title"><Input value={d.signer_title ?? ''} onChange={set('signer_title')} /></Field>
-                      <Field label="PO / approval ref."><Input value={d.po_reference ?? ''} onChange={set('po_reference')} /></Field>
-                    </>
-                  )}
-                </>
+              <Field label={pt.partyLabel} required error={err(pt.partyKey)} className="col-span-2"><Input value={(d[pt.partyKey] as string) ?? ''} onChange={set(pt.partyKey)} placeholder={pt.partyPlaceholder} /></Field>
+              {pt.fields.map((f) => (
+                <Field key={f} label={fieldLabel(f)} required={req(f)} error={err(f)} className={['owner_contact', 'pm_contact', 'landlord_contact', 'occupants', 'management_company'].includes(f) ? 'col-span-2' : ''}>
+                  {partyInput(f)}
+                </Field>
+              ))}
+              {['private', 'condo_unit', 'landlord'].includes(variant) && <div className="col-span-2"><Checkbox checked={!!d.owner2_required} onChange={flag('owner2_required')} label="A second owner must also sign" description="Adds a second owner signature line" /></div>}
+              {variant === 'tenant' && <div className="col-span-2"><Checkbox checked={!!d.landlord_consent} onChange={flag('landlord_consent')} label="Landlord signs to consent" description="Needed when the work touches the building or landlord-owned items" /></div>}
+              {isWA ? (
+                <Field label="Loss address (include unit or area)" required error={err('loss_address')} className="col-span-2"><Input value={d.loss_address ?? ''} onChange={set('loss_address')} placeholder="123 Main St, Unit 4, Toronto ON" /></Field>
               ) : (
-                <>
-                  <Field label="Owner name(s)" className="col-span-2"><Input value={d.owner_names ?? ''} onChange={set('owner_names')} placeholder="Jane Smith, John Smith" /></Field>
-                  <Field label="Owner phone / email" className="col-span-2"><Input value={d.owner_contact ?? ''} onChange={set('owner_contact')} /></Field>
-                  <div className="col-span-2"><Checkbox checked={!!d.owner2_required} onChange={flag('owner2_required')} label="Second owner must also sign" description="Adds an Owner 2 signature line" /></div>
-                </>
+                <Field label="Service address (include unit or area)" required error={err('service_address')} className="col-span-2"><Input value={d.service_address ?? ''} onChange={set('service_address')} placeholder="123 Main St, Unit 4, Toronto ON" /></Field>
               )}
-              {kind === 'work_authorization' ? (
-                <Field label="Loss address (include unit/area)" className="col-span-2"><Input value={d.loss_address ?? ''} onChange={set('loss_address')} /></Field>
-              ) : (
-                <Field label="Service address (include unit/area)" className="col-span-2"><Input value={d.service_address ?? ''} onChange={set('service_address')} /></Field>
-              )}
-              <Field label="Arctiv job #"><Input value={d.job_number ?? ''} onChange={set('job_number')} /></Field>
-              <Field label="Type of loss"><Select value={d.type_of_loss ?? ''} onChange={set('type_of_loss')}><option value="">—</option>{LOSS_TYPES.map((t) => <option key={t}>{t}</option>)}</Select></Field>
-              <Field label="Date of loss"><Input type="date" value={d.date_of_loss ?? ''} onChange={set('date_of_loss')} /></Field>
-              {kind === 'certificate' && <Field label="Date work completed"><Input type="date" value={d.date_completed ?? ''} onChange={set('date_completed')} /></Field>}
-              {kind === 'certificate' && <Field label="PO number"><Input value={d.po_number ?? ''} onChange={set('po_number')} /></Field>}
+              <Field label="Arctiv job #"><Input value={d.job_number ?? ''} onChange={set('job_number')} placeholder="AR-26-101" /></Field>
+              <Field label="Type of loss" required error={err('type_of_loss')}><Select value={d.type_of_loss ?? ''} onChange={set('type_of_loss')}><option value="">— Select —</option>{LOSS_TYPES.map((t) => <option key={t}>{t}</option>)}</Select></Field>
+              <Field label="Date of loss" required={isWA} error={err('date_of_loss')}><Input type="date" value={d.date_of_loss ?? ''} max={today()} onChange={set('date_of_loss')} /></Field>
+              {!isWA && <Field label="Date work completed" required error={err('date_completed')}><Input type="date" value={d.date_completed ?? ''} onChange={set('date_completed')} /></Field>}
+              {!isWA && <Field label="PO number"><Input value={d.po_number ?? ''} onChange={set('po_number')} /></Field>}
             </div>
           </Card>
 
-          {kind === 'work_authorization' && (
+          {isWA && (
             <Card className="p-4">
               <h3 className="text-sm font-semibold mb-3">Work authorized</h3>
-              <div className="flex gap-6 mb-3">
+              <div className={cn('flex flex-wrap gap-6 mb-3 rounded-lg', err('work_type') && 'ring-1 ring-red-300 bg-red-50/40 p-2 -m-2 mb-1')}>
                 <Checkbox checked={!!d.emergency_mitigation} onChange={flag('emergency_mitigation')} label="Emergency mitigation" />
                 <Checkbox checked={!!d.permanent_repairs} onChange={flag('permanent_repairs')} label="Permanent repairs / rebuild" />
               </div>
+              {err('work_type') && <p className="text-2xs text-red-600 -mt-1 mb-2">Choose at least one</p>}
               <div className="space-y-3">
-                <Field label="Work to be done or estimate reference"><Textarea rows={2} value={d.scope ?? ''} onChange={set('scope')} /></Field>
-                <Field label="Agreed price or limit (CAD incl. HST) / rate sheet"><Textarea rows={2} value={d.price_limit ?? ''} onChange={set('price_limit')} /></Field>
+                <Field label="Work to be done or estimate reference" required error={err('scope')}><Textarea rows={2} value={d.scope ?? ''} onChange={set('scope')} placeholder="e.g. Water extraction, drying and removal of wet drywall in basement. See estimate EST-1002." /></Field>
+                <Field label="Agreed price or limit (CAD incl. HST) / rate sheet" hint="An amount, a not-to-exceed limit, or “as per rate sheet”"><Textarea rows={2} value={d.price_limit ?? ''} onChange={set('price_limit')} placeholder="Not to exceed $12,500.00 incl. HST" /></Field>
               </div>
             </Card>
           )}
@@ -247,20 +301,20 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
           <Card className="p-4">
             <h3 className="text-sm font-semibold mb-3">Insurance & payment</h3>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Insurer / adjuster" className="col-span-2"><Input value={d.insurer ?? ''} onChange={set('insurer')} /></Field>
+              <Field label="Insurer / adjuster" className="col-span-2"><ComboInput listId="insurers" options={INSURERS} value={d.insurer ?? ''} onChange={set('insurer')} placeholder="Type or pick an insurer" /></Field>
               <Field label="Claim number"><Input value={d.claim_number ?? ''} onChange={set('claim_number')} /></Field>
-              <Field label="Deductible (CAD)"><Input value={d.deductible ?? ''} onChange={set('deductible')} placeholder="1,000.00" /></Field>
-              {kind === 'work_authorization' ? (
+              <Field label="Deductible (CAD)"><AmountInput value={d.deductible ? Number(String(d.deductible).replace(/[^\d.]/g, '')) : null} onValue={(n) => val('deductible')(n === null ? '' : n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} placeholder="1,000.00" /></Field>
+              {isWA ? (
                 <div className="col-span-2 space-y-2.5 pt-1">
-                  <Checkbox checked={!!d.request_direct_payment} onChange={flag('request_direct_payment')} label="Request insurer pay Arctiv directly / as joint payee" />
-                  {!condo && <Checkbox checked={!!d.include_consumer_notice} onChange={flag('include_consumer_notice')} label="Include 10-day cancellation notice" description="Ontario Consumer Protection Act — for agreements signed at the owner's home" />}
+                  <Checkbox checked={!!d.request_direct_payment} onChange={flag('request_direct_payment')} label="Direct the insurer to pay Arctiv directly or as a joint payee" />
+                  {pt.consumer && <Checkbox checked={!!d.include_consumer_notice} onChange={flag('include_consumer_notice')} label="Include the 10-day cancellation notice" description="Ontario Consumer Protection Act, for agreements signed at the consumer's home" />}
                 </div>
               ) : (
                 <Field label="Direction of payment" className="col-span-2">
                   <Select value={d.direction_type ?? ''} onChange={set('direction_type')}>
-                    <option value="">Directly or as joint payee (as on form)</option>
                     <option value="direct">Pay Arctiv directly</option>
                     <option value="joint">Name Arctiv as a joint payee</option>
+                    <option value="">Either: directly or as joint payee</option>
                   </Select>
                 </Field>
               )}
@@ -325,7 +379,7 @@ export function DocumentView() {
         <div>
           <Link to={`/${m.path}`} className="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-800 mb-2"><ArrowLeft className="w-3 h-3" /> {m.plural}</Link>
           <h1 className="h-display text-[19px] font-bold flex items-center gap-2.5">{doc.number} <StatusBadge status={doc.status} /></h1>
-          <p className="text-sm text-ink-500 mt-1">{m.title} · {doc.variant === 'condo' ? 'Condominium corporation' : 'Private owner'} · {docName(doc)}</p>
+          <p className="text-sm text-ink-500 mt-1">{m.title} · {propertyType(doc.variant).label} · {docName(doc)}</p>
         </div>
         <div className="flex gap-2">
           <Button icon={<Printer className="w-3.5 h-3.5" />} onClick={() => window.print()}>PDF</Button>
@@ -356,7 +410,7 @@ export function DocumentView() {
                   <div key={r} className={cn('flex items-center gap-2.5 p-2.5 rounded-lg border', s ? 'border-emerald-200 bg-emerald-50/50' : 'border-ink-150')}>
                     <span className={cn('w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] shrink-0', s ? 'bg-emerald-500' : 'bg-ink-200')}>{s ? '✓' : ''}</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-ink-800 truncate">{ROLE_LABEL[r]}</p>
+                      <p className="text-xs font-medium text-ink-800 truncate">{roleLabel(r, doc.variant)}</p>
                       <p className="text-2xs text-ink-500 truncate">{s ? `${s.name} · ${fmtDate(s.signed_at, 'MMM d, h:mm a')}` : r === 'arctiv_rep' ? 'Sign here in the Hub' : doc.status === 'draft' ? 'Send to request' : 'Waiting for client'}</p>
                     </div>
                     {!s && r === 'arctiv_rep' && doc.status !== 'void' && <Button size="xs" variant="primary" onClick={() => setSignRole(r)}>Sign</Button>}
@@ -377,7 +431,7 @@ export function DocumentView() {
               <h3 className="text-sm font-semibold mb-2">Audit trail</h3>
               {sigs.map((s) => (
                 <div key={s.id} className="py-1.5 text-2xs text-ink-500 border-t border-ink-100 first:border-0">
-                  <p className="text-xs text-ink-800 font-medium">{s.name} <span className="font-normal text-ink-500">· {ROLE_LABEL[s.role]}</span></p>
+                  <p className="text-xs text-ink-800 font-medium">{s.name} <span className="font-normal text-ink-500">· {roleLabel(s.role, doc.variant)}</span></p>
                   <p>{fmtDate(s.signed_at, 'yyyy-MM-dd HH:mm:ss')} · {s.method} signature{s.ip ? ` · IP ${s.ip}` : ''}</p>
                 </div>
               ))}
@@ -396,7 +450,7 @@ export function DocumentView() {
       <SignDialog
         open={!!signRole}
         onClose={() => setSignRole(null)}
-        heading={`${doc.number} · ${signRole ? ROLE_LABEL[signRole] : ''}`}
+        heading={`${doc.number} · ${signRole ? roleLabel(signRole, doc.variant) : ''}`}
         consentText={`I am authorized to sign on behalf of ${company?.company_name ?? 'Arctiv'} and agree that this electronic signature is the legal equivalent of my handwritten signature.`}
         onSubmit={async (r) => {
           try {
@@ -428,5 +482,15 @@ export function DocumentView() {
         }}
       />
     </>
+  )
+}
+
+function TypeTag({ variant }: { variant: DocVariant }) {
+  const t = propertyType(variant)
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-ink-600 whitespace-nowrap">
+      <t.icon className="w-3.5 h-3.5 text-ink-400" />
+      {t.short}
+    </span>
   )
 }

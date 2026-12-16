@@ -1,4 +1,4 @@
-export type ClientType = 'private_owner' | 'condo_corporation' | 'property_manager' | 'insurer' | 'commercial' | 'other'
+export type ClientType = 'private_owner' | 'condo_unit_owner' | 'condo_corporation' | 'landlord' | 'tenant' | 'commercial' | 'property_manager' | 'coop' | 'institutional' | 'insurer' | 'other'
 
 export interface Client {
   id: string
@@ -138,7 +138,7 @@ export interface Payment {
 }
 
 export type DocKind = 'work_authorization' | 'certificate'
-export type DocVariant = 'condo' | 'private'
+export type DocVariant = 'private' | 'condo_unit' | 'condo' | 'landlord' | 'tenant' | 'commercial' | 'managed' | 'coop' | 'institutional'
 export type DocStatus = 'draft' | 'sent' | 'viewed' | 'signed' | 'void'
 export interface DocData {
   // shared
@@ -159,6 +159,13 @@ export interface DocData {
   owner_names?: string
   owner_contact?: string
   owner2_required?: boolean
+  signing_capacity?: string
+  // other property types
+  unit_number?: string
+  landlord_name?: string
+  landlord_contact?: string
+  landlord_consent?: boolean
+  occupants?: string
   // work authorization
   loss_address?: string
   emergency_mitigation?: boolean
