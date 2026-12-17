@@ -6,7 +6,7 @@ import { clientRoles } from './propertyTypes'
 import type { Company, Doc, Invoice, LineItem, Payment, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
-const KEY = 'arctiv-hub-demo-v1'
+const KEY = 'arctiv-hub-demo-v2'
 type DB = { [K in TableName]: Tables[K][] }
 
 const iso = (daysAgo: number, hour = 10) => {
@@ -42,6 +42,13 @@ const company: Company = {
   next_cos: 1003,
   next_job: 109,
   default_tax_rate: 13,
+  default_overhead_pct: 10,
+  default_profit_pct: 5,
+  deposit_threshold: 50000,
+  large_deposit_pct: 25,
+  private_deposit_pct: 50,
+  private_progress_pct: 40,
+  private_final_pct: 10,
   default_terms_days: 15,
   default_invoice_notes: 'Thank you for trusting Arctiv with your property.',
   default_invoice_terms: 'Payment is due by the date shown. Overdue balances may be subject to interest of 1.5% per month (18% per annum).',
@@ -54,6 +61,8 @@ const company: Company = {
   cheque_payable_to: 'Arctiv',
   consumer_notice:
     'You may cancel this agreement at any time during the period that ends ten (10) days after the day you receive a written copy of the agreement. You do not need a reason to cancel. If work begins during this period, you may be responsible for reasonable compensation for work and materials provided. To cancel, notify Arctiv in writing at contact@arctiv.ca.',
+  emergency_notice:
+    'You asked Arctiv to begin work immediately to protect your property from further damage. Emergency work is usually completed within 3 to 7 days, so it may be finished before any cancellation period ends. If you cancel, you remain responsible for the emergency work already performed and the materials and equipment already supplied, at the rates set out in this authorization. Repairs or rebuilding after the emergency phase are covered by a separate written estimate.',
   reminders_enabled: true,
   reminder_days_before: 3,
   reminder_days_after: [1, 7, 14],
@@ -74,16 +83,17 @@ function seed(): DB {
     { id: 'c6', type: 'commercial', name: 'Lakeshore Dental Group', contact_name: 'Dr. Elena Ruiz', email: 'office@example.com', phone: '(905) 555-0170', address_line: '1200 Lakeshore Rd E', city: 'Oakville', province: 'ON', tags: [], created_at: iso(40) },
   ]
   const projects: Tables['projects'][] = [
-    { id: 'p1', job_number: 'AR-26-101', name: 'Unit 1704 & 1604 water escape', client_id: 'c1', status: 'completed', service_type: 'Water Damage', loss_address: '88 Harbour St, Units 1704 & 1604, Toronto', loss_type: 'Water damage', date_of_loss: day(160), start_date: day(160), completion_date: day(110), claim_number: 'CLM-88-44120', insurer: 'Intact Insurance', adjuster_name: 'Mark Chen', adjuster_email: 'mchen@example.com', deductible: 25000, po_number: 'PO-2417-0912', contract_value: 48600, created_at: iso(160) },
-    { id: 'p2', job_number: 'AR-26-102', name: 'Basement flood & rebuild', client_id: 'c2', status: 'active', service_type: 'Reconstruction', loss_address: '14 Maple Grove Dr, Mississauga', loss_type: 'Water damage', date_of_loss: day(45), start_date: day(44), claim_number: 'AV-2026-77812', insurer: 'Aviva Canada', adjuster_name: 'Julie Park', deductible: 1000, contract_value: 38250, created_at: iso(45) },
-    { id: 'p3', job_number: 'AR-26-103', name: 'Kitchen fire — smoke & soot', client_id: 'c4', status: 'active', service_type: 'Fire & Smoke Damage', loss_address: '301 Kingsway Cres, Etobicoke', loss_type: 'Fire & smoke damage', date_of_loss: day(20), start_date: day(19), claim_number: 'TD-55102-F', insurer: 'TD Insurance', adjuster_name: 'Omar Haddad', deductible: 2500, contract_value: 22400, created_at: iso(20) },
-    { id: 'p4', job_number: 'AR-26-104', name: 'Parking garage sewer backup', client_id: 'c5', status: 'active', service_type: 'Sewage Cleanup', loss_address: '9255 Jane St, P2 Level, Vaughan', loss_type: 'Sewage backup', date_of_loss: day(12), start_date: day(12), claim_number: 'WAW-90311', insurer: 'Wawanesa', deductible: 10000, po_number: 'YR-1188-221', created_at: iso(12) },
-    { id: 'p5', job_number: 'AR-26-105', name: 'Clinic renovation — phase 1', client_id: 'c6', status: 'lead', service_type: 'Renovation', loss_address: '1200 Lakeshore Rd E, Oakville', created_at: iso(6) },
+    { id: 'p1', job_number: 'AR-26-101', name: 'Unit 1704 & 1604 water escape', client_id: 'c1', status: 'completed', service_type: 'Water Damage', loss_address: '88 Harbour St, Units 1704 & 1604, Toronto', loss_type: 'Water damage', date_of_loss: day(160), start_date: day(160), completion_date: day(110), claim_number: 'CLM-88-44120', insurer: 'Intact Insurance', adjuster_name: 'Mark Chen', adjuster_email: 'mchen@example.com', deductible: 25000, po_number: 'PO-2417-0912', contract_value: 48600, job_type: 'repairs', xactimate_ref: 'TSCC2417-1704', created_at: iso(160) },
+    { id: 'p2', job_number: 'AR-26-102', name: 'Basement flood & rebuild', client_id: 'c2', status: 'active', service_type: 'Reconstruction', loss_address: '14 Maple Grove Dr, Mississauga', loss_type: 'Water damage', date_of_loss: day(45), start_date: day(44), claim_number: 'AV-2026-77812', insurer: 'Aviva Canada', adjuster_name: 'Julie Park', deductible: 1000, contract_value: 38250, job_type: 'repairs', xactimate_ref: 'MENSAH-AV77812', created_at: iso(45) },
+    { id: 'p3', job_number: 'AR-26-103', name: 'Kitchen fire — smoke & soot', client_id: 'c4', status: 'active', service_type: 'Fire & Smoke Damage', loss_address: '301 Kingsway Cres, Etobicoke', loss_type: 'Fire & smoke damage', date_of_loss: day(20), start_date: day(19), claim_number: 'TD-55102-F', insurer: 'TD Insurance', adjuster_name: 'Omar Haddad', deductible: 2500, contract_value: 22400, job_type: 'repairs', payer_type: 'private', created_at: iso(20) },
+    { id: 'p4', job_number: 'AR-26-104', name: 'Parking garage sewer backup', client_id: 'c5', status: 'active', service_type: 'Sewage Cleanup', loss_address: '9255 Jane St, P2 Level, Vaughan', loss_type: 'Sewage backup', date_of_loss: day(12), start_date: day(12), claim_number: 'WAW-90311', insurer: 'Wawanesa', deductible: 10000, po_number: 'YR-1188-221', job_type: 'emergency', created_at: iso(12) },
+    { id: 'p5', job_number: 'AR-26-105', name: 'Clinic renovation — phase 1', client_id: 'c6', status: 'lead', service_type: 'Renovation', loss_address: '1200 Lakeshore Rd E, Oakville', job_type: 'renovation', created_at: iso(6) },
   ]
   const inv = (o: Partial<Invoice> & Pick<Invoice, 'id' | 'number' | 'items'>): Invoice => {
     const base: Invoice = {
       kind: 'invoice', status: 'sent', bill_to: {}, issue_date: day(10), due_date: day(-5), discount_type: 'amount', discount_value: 0,
       tax_rate: 13, holdback_pct: 0, deposit_pct: 0, subtotal: 0, discount_total: 0, tax_total: 0, total: 0, holdback_total: 0,
+      overhead_pct: 10, profit_pct: 5, overhead_total: 0, profit_total: 0, payment_schedule: [], billing_stage: null, stage_pct: null,
       amount_paid: 0, balance: 0, allow_card: true, allow_etransfer: true, public_token: uid(), reminders_enabled: true,
       notes: company.default_invoice_notes, terms: company.default_invoice_terms, created_at: iso(10), ...o,
     } as Invoice
@@ -102,9 +112,13 @@ function seed(): DB {
     inv({ id: 'i6', number: 'INV-1006', client_id: 'c5', project_id: 'p4', bill_to: bt('c5'), issue_date: day(9), due_date: day(-21), created_at: iso(9), sent_at: iso(9), viewed_at: iso(8), status: 'viewed', holdback_pct: 10, items: [item('Category 3 sewage extraction — P2 level', 1, 9800), item('Disinfection & HEPA cleaning', 1, 4200), item('Debris removal & disposal', 3, 650, '', 'loads')] }),
     inv({ id: 'i7', number: 'INV-1007', client_id: 'c3', bill_to: bt('c3'), issue_date: day(75), due_date: day(60), created_at: iso(75), sent_at: iso(75), status: 'paid', items: [item('Mould remediation — suite 402', 1, 6800), item('Air quality testing', 2, 450)] }),
     inv({ id: 'i8', number: 'INV-1008', client_id: 'c3', bill_to: bt('c3'), issue_date: day(2), due_date: day(-13), created_at: iso(2), status: 'draft', items: [item('Storm damage — roof tarp & board-up', 1, 1850)] }),
-    inv({ id: 'e1', kind: 'estimate', number: 'EST-1003', client_id: 'c6', project_id: 'p5', bill_to: bt('c6'), issue_date: day(5), due_date: day(-25), created_at: iso(5), sent_at: iso(5), viewed_at: iso(4), status: 'viewed', terms: company.default_estimate_terms, deposit_pct: 25, items: [item('Demolition & site protection', 1, 4800), item('Framing & drywall — 3 operatories', 1, 18500), item('Electrical & lighting', 1, 9600), item('Flooring — sheet vinyl', 1200, 9.25, '', 'sq ft')] }),
-    inv({ id: 'e2', kind: 'estimate', number: 'EST-1004', client_id: 'c4', project_id: 'p3', bill_to: bt('c4'), issue_date: day(14), due_date: day(-16), created_at: iso(14), sent_at: iso(14), status: 'accepted', accepted_at: iso(13), accepted_by: 'Sarah Thompson', terms: company.default_estimate_terms, items: [item('Kitchen rebuild — cabinets & counters', 1, 14200), item('Paint — main floor', 1, 3800)] }),
+    inv({ id: 'e1', kind: 'estimate', number: 'EST-1003', client_id: 'c6', project_id: 'p5', bill_to: bt('c6'), issue_date: day(5), due_date: day(-25), created_at: iso(5), sent_at: iso(5), viewed_at: iso(4), status: 'viewed', terms: company.default_estimate_terms, deposit_pct: 25, payment_schedule: [{ stage: 'deposit', label: 'Deposit before work begins', pct: 25 }, { stage: 'progress', label: 'As work progresses', pct: 65 }, { stage: 'final', label: 'On completion and sign-off', pct: 10 }], items: [item('Demolition & site protection', 1, 4800), item('Framing & drywall — 3 operatories', 1, 18500), item('Electrical & lighting', 1, 9600), item('Flooring — sheet vinyl', 1200, 9.25, '', 'sq ft')] }),
+    inv({ id: 'e2', kind: 'estimate', number: 'EST-1004', client_id: 'c4', project_id: 'p3', bill_to: bt('c4'), issue_date: day(14), due_date: day(-16), created_at: iso(14), sent_at: iso(14), status: 'accepted', accepted_at: iso(13), accepted_by: 'Sarah Thompson', terms: company.default_estimate_terms, deposit_pct: 50, payment_schedule: [{ stage: 'deposit', label: 'Deposit before work begins', pct: 50 }, { stage: 'progress', label: 'As work progresses', pct: 40 }, { stage: 'final', label: 'On completion and sign-off', pct: 10 }], items: [item('Kitchen rebuild — cabinets & counters', 1, 14200), item('Paint — main floor', 1, 3800)] }),
   ]
+  // 50% deposit billed against the approved kitchen rebuild estimate
+  const e2 = invoices.find((x) => x.id === 'e2')!
+  invoices.push(inv({ id: 'i9', number: 'INV-1009', client_id: 'c4', project_id: 'p3', bill_to: bt('c4'), issue_date: day(12), due_date: day(12), created_at: iso(12), sent_at: iso(12), viewed_at: iso(12), status: 'paid', source_estimate_id: 'e2', billing_stage: 'deposit', stage_pct: 50, overhead_pct: 0, profit_pct: 0,
+    items: [{ ...item('Deposit — 50% of estimate EST-1004', 1, Math.round((e2.subtotal + e2.overhead_total + e2.profit_total) * 50) / 100, 'Deposit before work begins.'), taxable: true }] }))
   const pay = (id: string, invoice_id: string, amount: number, method: Payment['method'], daysAgo: number, reference = ''): Payment => ({ id, invoice_id, amount, method, reference, paid_at: day(daysAgo), created_at: iso(daysAgo) })
   const payments: Payment[] = [
     pay('y1', 'i1', invoices[0].total, 'insurer', 138, 'Intact EFT 99120'),
@@ -112,6 +126,7 @@ function seed(): DB {
     pay('y3', 'i3', invoices[2].total, 'card', 33, 'pi_3Qx…'),
     pay('y4', 'i4', 10000, 'etransfer', 8, 'e-Transfer CA9ZhT'),
     pay('y5', 'i7', invoices[6].total, 'bank_transfer', 58, 'EFT'),
+    pay('y6', 'i9', invoices.find((x) => x.id === 'i9')!.total, 'etransfer', 11, 'e-Transfer CA4KpQ'),
   ]
   for (const p of payments) {
     const i = invoices.find((x) => x.id === p.invoice_id)!
@@ -230,7 +245,11 @@ function publicInvoice(token: string) {
   return clone({
     invoice: inv,
     company: publicCompany(),
-    project: p ? { job_number: p.job_number, name: p.name, loss_address: p.loss_address, claim_number: p.claim_number, insurer: p.insurer } : null,
+    project: p ? { job_number: p.job_number, name: p.name, loss_address: p.loss_address, claim_number: p.claim_number, insurer: p.insurer, job_type: p.job_type, xactimate_ref: p.xactimate_ref } : null,
+    authorization: (() => {
+      const wa = state.documents.filter((d) => inv.project_id && d.project_id === inv.project_id && d.kind === 'work_authorization' && d.status === 'signed').sort((a, b) => String(b.signed_at).localeCompare(String(a.signed_at)))[0]
+      return wa ? { number: wa.number, signed_at: wa.signed_at } : null
+    })(),
     payments: state.payments.filter((x) => x.invoice_id === inv.id).map((x) => ({ amount: x.amount, method: x.method, paid_at: x.paid_at })),
   })
 }
@@ -262,12 +281,15 @@ export const demoBackend: Backend = {
     await sleep()
     const r = { id: uid(), created_at: now(), ...clone(row) } as Record<string, unknown>
     if (table === 'invoices') {
-      Object.assign(r, { public_token: uid(), amount_paid: 0, reminders_enabled: true, allow_card: true, allow_etransfer: true, holdback_pct: 0, deposit_pct: 0, discount_type: 'amount', discount_value: 0, bill_to: {}, ...r })
+      Object.assign(r, { public_token: uid(), amount_paid: 0, reminders_enabled: true, allow_card: true, allow_etransfer: true, holdback_pct: 0, deposit_pct: 0, overhead_pct: 0, profit_pct: 0, payment_schedule: [], discount_type: 'amount', discount_value: 0, bill_to: {}, ...r })
       r.number ||= nextNumber(r.kind as 'invoice')
       Object.assign(r, computeTotals(r as unknown as Invoice))
     }
     if (table === 'documents') { r.public_token = uid(); r.number ||= nextNumber(r.kind as 'certificate') }
-    if (table === 'projects') r.job_number ||= nextNumber('job')
+    if (table === 'projects') {
+      if (r.job_number && state.projects.some((p) => p.job_number === r.job_number)) throw new Error('duplicate key value violates unique constraint "projects_job_number_key"')
+      r.job_number ||= nextNumber('job')
+    }
     if (table === 'clients') r.tags ??= []
     ;(state[table] as unknown[]).unshift(r)
     if (table === 'payments') rollup(r.invoice_id as string)
@@ -279,6 +301,7 @@ export const demoBackend: Backend = {
     const rows = state[table] as unknown as Record<string, unknown>[]
     const r = rows.find((x) => String(x.id) === String(id))
     if (!r) throw new Error('Not found')
+    if (table === 'projects' && (patch as { job_number?: string }).job_number && rows.some((x) => x.id !== r.id && x.job_number === (patch as { job_number?: string }).job_number)) throw new Error('duplicate key value violates unique constraint "projects_job_number_key"')
     Object.assign(r, clone(patch), { updated_at: now() })
     if (table === 'invoices') Object.assign(r, computeTotals(r as unknown as Invoice))
     if (table === 'payments') rollup(r.invoice_id as string)

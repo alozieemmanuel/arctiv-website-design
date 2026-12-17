@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, AlertTriangle, UserPlus, ShieldCheck, Check } from 'lucide-react'
-import { Avatar, Badge, Button, Card, ComboInput, Field, Input, Modal, PageHeader, PhoneInput, Select, Switch, Textarea, formatPostal } from '@/components/ui'
+import { AmountInput, Avatar, Badge, Button, Card, ComboInput, Field, Input, Modal, PageHeader, PhoneInput, Select, Switch, Textarea, formatPostal } from '@/components/ui'
 import { Confirm } from '@/components/dialogs'
 import { ROLES, RANK, canManage, grantableRoles, isAdminRole, roleLabel, type Role } from '@/lib/roles'
 import { db } from '@/lib/db'
@@ -111,6 +111,24 @@ export function Settings() {
                   <Field label="Default estimate terms"><Textarea rows={3} value={f.default_estimate_terms ?? ''} onChange={set('default_estimate_terms')} /></Field>
                 </div>
               </Card>
+              <Card className="p-5">
+                <h3 className="text-sm font-semibold">Overhead & profit</h3>
+                <p className="text-xs text-ink-500 mt-0.5 mb-4">Added to the line-items subtotal before HST on new invoices and estimates, the same way Xactimate does. Each invoice can change them.</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <Field label="Overhead %"><Input type="number" step="0.5" min="0" value={f.default_overhead_pct} onChange={set('default_overhead_pct')} /></Field>
+                  <Field label="Profit %"><Input type="number" step="0.5" min="0" value={f.default_profit_pct} onChange={set('default_profit_pct')} /></Field>
+                </div>
+                <h3 className="text-sm font-semibold mt-6">Deposits & progress billing</h3>
+                <p className="text-xs text-ink-500 mt-0.5 mb-4">Used for repairs and renovation estimates. Emergency work is billed on the signed work authorization instead.</p>
+                <div className="grid grid-cols-3 gap-3">
+                  <Field label="Private owner deposit %" hint="Before work begins"><Input type="number" min="0" max="100" value={f.private_deposit_pct} onChange={set('private_deposit_pct')} /></Field>
+                  <Field label="Progress %" hint="As work progresses"><Input type="number" min="0" max="100" value={f.private_progress_pct} onChange={set('private_progress_pct')} /></Field>
+                  <Field label="Final %" hint="After completion & sign-off"><Input type="number" min="0" max="100" value={f.private_final_pct} onChange={set('private_final_pct')} /></Field>
+                  <Field label="Corporate / insurance jobs over" hint="Need a deposit above this"><AmountInput value={f.deposit_threshold} onValue={(n) => setF({ ...f, deposit_threshold: n ?? 0 })} /></Field>
+                  <Field label="Their deposit %" hint="Confirm with management"><Input type="number" min="0" max="100" value={f.large_deposit_pct} onChange={set('large_deposit_pct')} /></Field>
+                </div>
+                {Number(f.private_deposit_pct) + Number(f.private_progress_pct) + Number(f.private_final_pct) !== 100 && <p className="text-2xs text-red-600 mt-2">Private-owner stages add up to {Number(f.private_deposit_pct) + Number(f.private_progress_pct) + Number(f.private_final_pct)}%. They should add up to 100%.</p>}
+              </Card>
               <Card className="p-5 space-y-4">
                 <h3 className="text-sm font-semibold">Payment methods</h3>
                 <Switch checked={f.card_payments_enabled} onChange={flag('card_payments_enabled')} label="Card payments (Stripe)" description="Adds a Pay Now button to every invoice. Requires the Stripe keys in Supabase." />
@@ -137,6 +155,9 @@ export function Settings() {
               </div>
               <Field label="Consumer cancellation notice (homeowners, unit owners, landlords, tenants)" className="mt-3" hint="Printed on private-owner work authorizations when enabled. Based on Ontario's 10-day cooling-off rule for agreements signed at the consumer's home. Have your lawyer review this wording.">
                 <Textarea rows={5} value={f.consumer_notice ?? ''} onChange={set('consumer_notice')} />
+              </Field>
+              <Field label="Emergency work notice" className="mt-3" hint="Printed on work authorizations marked “Start immediately”. Explains that emergency work already done must be paid for, even if the client cancels. Have your lawyer review this wording.">
+                <Textarea rows={5} value={f.emergency_notice ?? ''} onChange={set('emergency_notice')} />
               </Field>
             </Card>
           )}

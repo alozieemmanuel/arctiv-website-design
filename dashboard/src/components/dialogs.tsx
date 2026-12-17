@@ -3,10 +3,11 @@ import { toast } from 'sonner'
 import { Mail, Info } from 'lucide-react'
 import { AmountInput, Button, ComboInput, Field, Input, Modal, PhoneInput, Select, Textarea, formatPostal } from './ui'
 import { db, logActivity } from '@/lib/db'
-import { invalidate, useTable } from '@/lib/store'
+import { invalidate, useCompany, useTable } from '@/lib/store'
 import { isDemo } from '@/lib/supabase'
 import type { Client, Invoice, PaymentMethod, Project } from '@/lib/types'
 import { CLIENT_TYPES, GTA_CITIES, INSURERS, LOSS_TYPES, PAYMENT_METHODS, PROVINCES, SERVICES, money, today } from '@/lib/format'
+import { JOB_TYPES, PAYER_TYPES, nextJobNumber, payerFor, payerLabel } from '@/lib/billing'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const emailsOk = (v?: string | null) => !v || v.split(',').every((e) => EMAIL_RE.test(e.trim()))
@@ -85,42 +86,58 @@ export function ClientDialog({ open, onClose, client, initial, onSaved }: { open
 /* ── Project form ───────────────────────────────────────────────── */
 export function ProjectDialog({ open, onClose, project, initial, onSaved }: { open: boolean; onClose: () => void; project?: Project | null; initial?: Partial<Project>; onSaved?: (p: Project) => void }) {
   const { data: clients } = useTable('clients')
+  const { data: projects } = useTable('projects')
+  const { company } = useCompany()
   const [f, setF] = useState<Partial<Project>>({})
   const [busy, setBusy] = useState(false)
   const [showErr, setShowErr] = useState(false)
   useEffect(() => {
     if (open) {
-      setF(project ?? { status: 'active', start_date: today(), ...initial })
+      setF(project ?? { status: 'active', start_date: today(), job_type: 'emergency', ...initial })
       setShowErr(false)
     }
   }, [open, project, initial])
   const num = (k: keyof Project) => (n: number | null) => setF((p) => ({ ...p, [k]: n }))
-  const errs = { name: !f.name?.trim(), client: !f.client_id, address: !f.loss_address?.trim(), adjEmail: !emailsOk(f.adjuster_email) }
+  const jobNo = f.job_number?.trim() ?? ''
+  const dupJob = !!jobNo && projects.some((x) => x.id !== project?.id && x.job_number?.toLowerCase() === jobNo.toLowerCase())
+  const errs = { name: !f.name?.trim(), client: !f.client_id, address: !f.loss_address?.trim(), adjEmail: !emailsOk(f.adjuster_email), job: dupJob || (!!project && !jobNo) }
+  const suggestedPayer = payerFor({ ...f, payer_type: null }, clients.find((c) => c.id === f.client_id))
   const set = (k: keyof Project) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setF((p) => ({ ...p, [k]: e.target.value === '' ? null : e.target.value }))
   const save = async () => {
-    if (errs.name || errs.client || errs.address || errs.adjEmail) {
+    if (errs.name || errs.client || errs.address || errs.adjEmail || errs.job) {
       setShowErr(true)
+      if (dupJob) return toast.error(`Job / file # ${jobNo} is already used by another project`)
       return toast.error(errs.adjEmail && !errs.name && !errs.client && !errs.address ? 'Check the adjuster email' : 'Please fill in the required fields')
     }
     setBusy(true)
     try {
       const { id: _i, created_at: _c, ...rest } = f as Project
+      rest.job_number = jobNo || null
       const row = project ? await db.update('projects', project.id, rest) : await db.insert('projects', rest)
       invalidate('projects')
       toast.success(project ? 'Project updated' : `Project ${row.job_number ?? ''} created`)
       onSaved?.(row)
       onClose()
     } catch (e) {
-      toast.error((e as Error).message)
+      const msg = (e as Error).message
+      toast.error(/job_number|duplicate key/i.test(msg) ? `Job / file # ${jobNo} is already used by another project` : msg)
     } finally {
       setBusy(false)
     }
   }
+  const jt = JOB_TYPES.find((j) => j.value === f.job_type)
   return (
     <Modal open={open} onClose={onClose} title={project ? `Edit ${project.job_number}` : 'New project'} subtitle={<>Jobs tie together the client, claim, documents and invoices. <span className="text-red-500 font-semibold">*</span> required.</>} width="max-w-2xl" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save project</Button></>}>
       <div className="grid grid-cols-6 gap-3">
+        <Field label="Job / file #" required={!!project} hint={project ? 'Unique to this project' : `Leave blank to use ${nextJobNumber(company)}`} error={showErr && errs.job ? (dupJob ? 'Already used by another project' : 'Required') : false} className="col-span-6 sm:col-span-2"><Input value={f.job_number ?? ''} onChange={set('job_number')} placeholder={nextJobNumber(company) || 'Auto'} className="font-mono" /></Field>
         <Field label="Project name" required error={showErr && errs.name} className="col-span-6 sm:col-span-4"><Input autoFocus value={f.name ?? ''} onChange={set('name')} placeholder="e.g. Basement flood & rebuild" /></Field>
+        <Field label="Type of work" hint={jt?.hint} className="col-span-6 sm:col-span-4">
+          <Select value={f.job_type ?? ''} onChange={set('job_type')}>
+            <option value="">— Select —</option>
+            {JOB_TYPES.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}
+          </Select>
+        </Field>
         <Field label="Status" className="col-span-6 sm:col-span-2">
           <Select value={f.status} onChange={set('status')}>
             {['lead', 'active', 'on_hold', 'completed', 'closed'].map((s) => <option key={s} value={s}>{s.replace('_', ' ').replace(/^\w/, (c) => c.toUpperCase())}</option>)}
@@ -157,6 +174,14 @@ export function ProjectDialog({ open, onClose, project, initial, onSaved }: { op
         <Field label="Deductible (CAD)" className="col-span-2"><AmountInput value={f.deductible} onValue={num('deductible')} placeholder="1,000.00" /></Field>
         <Field label="PO / approval #" className="col-span-2"><Input value={f.po_number ?? ''} onChange={set('po_number')} /></Field>
         <Field label="Contract value (CAD)" className="col-span-2"><AmountInput value={f.contract_value} onValue={num('contract_value')} placeholder="25,000.00" /></Field>
+        <div className="col-span-6 pt-1 text-2xs font-semibold uppercase tracking-wider text-ink-400">Billing</div>
+        <Field label="Who pays" hint={`Sets the deposit rule. Auto: ${payerLabel(suggestedPayer)}`} className="col-span-6 sm:col-span-3">
+          <Select value={f.payer_type ?? ''} onChange={set('payer_type')}>
+            <option value="">Auto ({payerLabel(suggestedPayer)})</option>
+            {PAYER_TYPES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </Select>
+        </Field>
+        <Field label="Xactimate estimate / file" hint="As named in Xactimate or XactAnalysis" className="col-span-6 sm:col-span-3"><Input value={f.xactimate_ref ?? ''} onChange={set('xactimate_ref')} /></Field>
         <Field label="Notes" className="col-span-6"><Textarea rows={2} value={f.notes ?? ''} onChange={set('notes')} /></Field>
       </div>
     </Modal>

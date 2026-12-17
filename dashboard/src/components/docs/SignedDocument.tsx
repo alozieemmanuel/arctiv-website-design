@@ -71,6 +71,9 @@ function WorkAuthorization(p: Props) {
   const { doc, company } = p
   const d = doc.data
   const pt = propertyType(doc.variant)
+  // Emergency work starts right away: the scope is found on site and this authorization is the agreement to pay.
+  // Only documents created with this option use the wording, so documents already signed read as they were signed.
+  const emergency = !!d.emergency_mitigation && d.emergency_start === true
   const co = company?.company_name || 'Arctiv'
   return (
     <DocShell
@@ -100,13 +103,21 @@ function WorkAuthorization(p: Props) {
           <DCheck checked={d.permanent_repairs} label="Permanent repairs / rebuild" />
         </div>
         <div className="grid grid-cols-[1.35fr_1fr] gap-x-5">
-          <DField label="Work to be done or estimate reference" value={d.scope} tall />
-          <DField label="Agreed price or limit (CAD incl. HST) / rate sheet" value={d.price_limit} tall />
+          <DField label={emergency ? 'Emergency work / scope found on site' : 'Work to be done or estimate reference'} value={d.scope} tall />
+          <DField label={emergency ? 'Pricing basis' : 'Agreed price or limit (CAD incl. HST) / rate sheet'} value={d.price_limit} tall />
         </div>
-        <Clause className="mt-2.5">
-          {pt.authorize} <b>{co}</b> to provide the labour, materials and equipment for the work selected above, and will arrange access to the site. The agreed scope and pricing are attached or referenced above. Any change to the scope or price must be approved in writing before that work proceeds.
-          {pt.clause ? <> {pt.clause}</> : null}
-        </Clause>
+        {emergency ? (
+          <Clause className="mt-2.5">
+            {pt.authorize} <b>{co}</b> to begin emergency services immediately to protect the property from further damage, including extraction, removal of damaged materials, containment, cleaning and drying as needed, and will arrange access to the site. Because the full extent of the damage can only be known once work begins, the scope is determined on site and recorded with photos, moisture readings and drying logs. Emergency work is charged for the labour, materials and equipment actually used, on the pricing basis above. <b>This authorization is the agreement to pay for all work performed under it</b>; an itemized invoice follows on completion.
+            {d.permanent_repairs ? ' Permanent repairs or rebuilding proceed under a written estimate approved before that work begins.' : ' Any permanent repairs or rebuilding need a separate written estimate approved before that work begins.'}
+            {pt.clause ? <> {pt.clause}</> : null}
+          </Clause>
+        ) : (
+          <Clause className="mt-2.5">
+            {pt.authorize} <b>{co}</b> to provide the labour, materials and equipment for the work selected above, and will arrange access to the site. The agreed scope and pricing are attached or referenced above. Any change to the scope or price must be approved in writing before that work proceeds.
+            {pt.clause ? <> {pt.clause}</> : null}
+          </Clause>
+        )}
       </Section>
 
       <Section n={3} title="Insurance & payment">
@@ -121,9 +132,10 @@ function WorkAuthorization(p: Props) {
         <div className="mt-2">
           <DCheck checked={d.request_direct_payment} label={<>Direction: the insurer may pay <b>{co}</b> directly or name <b>{co}</b> as a joint payee for this work.</>} />
         </div>
-        {pt.consumer && d.include_consumer_notice && company?.consumer_notice && (
-          <div className="mt-2.5 rounded-[6px] border-l-[3px] px-3 py-2 text-[8.8px] leading-[1.55] text-ink-700 bg-[#FBF5EE]" style={{ borderColor: '#C77B30' }}>
-            <b style={{ color: '#0B1F3A' }}>Your right to cancel.</b> {company.consumer_notice}
+        {((pt.consumer && d.include_consumer_notice && company?.consumer_notice) || (emergency && company?.emergency_notice)) && (
+          <div className="mt-2.5 rounded-[6px] border-l-[3px] px-3 py-2 text-[8.8px] leading-[1.55] text-ink-700 bg-[#FBF5EE] space-y-1" style={{ borderColor: '#C77B30' }}>
+            {emergency && company?.emergency_notice && <p><b style={{ color: '#0B1F3A' }}>Emergency work.</b> {company.emergency_notice}</p>}
+            {pt.consumer && d.include_consumer_notice && company?.consumer_notice && <p><b style={{ color: '#0B1F3A' }}>Your right to cancel.</b> {company.consumer_notice}</p>}
           </div>
         )}
         {d.notes && <DField className="mt-2.5" label="Additional notes" value={d.notes} />}
