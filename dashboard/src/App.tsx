@@ -19,6 +19,9 @@ import { Settings } from '@/pages/Settings'
 import { PayPage } from '@/pages/public/PayPage'
 import { SignPage } from '@/pages/public/SignPage'
 import { Welcome } from '@/pages/Welcome'
+import { Schedule } from '@/pages/Schedule'
+import { Expenses } from '@/pages/Expenses'
+import { DryingReport } from '@/pages/ProjectField'
 
 function Protected() {
   const { ready, session, staff, signOut } = useAuth()
@@ -57,6 +60,9 @@ export default function App() {
             <Route path="clients/:id" element={<ClientDetail />} />
             <Route path="projects" element={<Projects />} />
             <Route path="projects/:id" element={<ProjectDetail />} />
+            <Route path="projects/:id/drying-report" element={<DryingReport />} />
+            <Route path="schedule" element={<Schedule />} />
+            <Route path="expenses" element={<Expenses />} />
             <Route path="invoices" element={<InvoiceList kind="invoice" key="inv" />} />
             <Route path="invoices/new" element={<InvoiceEditor kind="invoice" key="new-inv" />} />
             <Route path="invoices/:id" element={<InvoiceView />} />

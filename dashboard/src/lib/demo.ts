@@ -6,7 +6,7 @@ import { clientRoles } from './propertyTypes'
 import type { Company, Doc, Invoice, LineItem, Payment, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
-const KEY = 'arctiv-hub-demo-v2'
+const KEY = 'arctiv-hub-demo-v3'
 type DB = { [K in TableName]: Tables[K][] }
 
 const iso = (daysAgo: number, hour = 10) => {
@@ -66,6 +66,8 @@ const company: Company = {
   reminders_enabled: true,
   reminder_days_before: 3,
   reminder_days_after: [1, 7, 14],
+  temp_unit: 'F',
+  labour_cost_rate: 45,
   email_signature: 'The Arctiv Team\n+1 (437) 476 2407 · contact@arctiv.ca · arctiv.ca',
 }
 
@@ -162,10 +164,72 @@ function seed(): DB {
     { id: uid(), entity_type: 'work_authorization', entity_id: 'd3', action: 'viewed', message: 'WA-1004 was opened by the client', actor: 'client', created_at: iso(11) },
     { id: uid(), entity_type: 'estimate', entity_id: 'e2', action: 'accepted', message: 'Estimate EST-1004 was accepted by Sarah Thompson', actor: 'client', created_at: iso(13) },
   ]
+  // Crew and this week's schedule
+  const crew: Tables['crew'][] = [
+    { id: 'w1', name: 'Marcus Reid', trade: 'Lead technician', phone: '(416) 555-0191', color: '#0B1F3A', active: true, created_at: iso(200) },
+    { id: 'w2', name: 'Jasmine Lee', trade: 'Water damage tech', phone: '(647) 555-0172', color: '#C77B30', active: true, created_at: iso(150) },
+    { id: 'w3', name: 'Tomás García', trade: 'Carpenter', phone: '(905) 555-0156', color: '#0F766E', active: true, created_at: iso(120) },
+    { id: 'w4', name: 'Kwame Asante', trade: 'Technician', phone: '(416) 555-0148', color: '#7C3AED', active: true, created_at: iso(60) },
+  ]
+  const at = (daysFromToday: number, h: number, m = 0) => {
+    const d = new Date()
+    d.setDate(d.getDate() + daysFromToday)
+    d.setHours(h, m, 0, 0)
+    return d.toISOString()
+  }
+  const visit = (id: string, project_id: string, title: string, visit_type: Tables['visits']['visit_type'], day: number, h: number, hours: number, crew_ids: string[], status: Tables['visits']['status'] = day < 0 ? 'done' : 'scheduled'): Tables['visits'] => ({
+    id, project_id, title, visit_type, start_at: at(day, h), end_at: at(day, h + hours), crew_ids, status,
+    address: projects.find((p) => p.id === project_id)?.loss_address ?? '', created_at: iso(Math.max(-day, 0) + 1),
+  })
+  const visits: Tables['visits'][] = [
+    visit('v1', 'p4', 'Category 3 extraction & disinfection', 'emergency', -12, 7, 9, ['w1', 'w2', 'w4']),
+    visit('v2', 'p4', 'Drying check & readings', 'monitoring', -11, 9, 2, ['w2']),
+    visit('v3', 'p4', 'Drying check & readings', 'monitoring', -10, 9, 2, ['w2']),
+    visit('v4', 'p4', 'Drying check, remove 2 air movers', 'monitoring', -9, 9, 2, ['w4']),
+    visit('v5', 'p4', 'Final readings & equipment pickup', 'monitoring', -8, 10, 3, ['w2', 'w4']),
+    visit('v6', 'p3', 'Cabinet & counter install', 'repairs', -1, 8, 8, ['w3', 'w1']),
+    visit('v7', 'p3', 'Paint main floor', 'repairs', 0, 8, 7, ['w3', 'w4'], 'in_progress'),
+    visit('v8', 'p5', 'Site walk with Dr. Ruiz', 'inspection', 0, 14, 1, ['w1']),
+    visit('v9', 'p2', 'Flooring install', 'repairs', 1, 8, 8, ['w3']),
+    visit('v10', 'p3', 'Final walkthrough & sign-off', 'repairs', 2, 15, 1, ['w1']),
+    visit('v11', 'p2', 'Baseboards & trim', 'repairs', 3, 8, 6, ['w3', 'w4']),
+  ]
+  // Drying logs for the P2 sewage backup
+  const log = (id: string, d: number, room: string, temp: number, rh: number, dehu: number, am: number, scrub: number, readings: [string, string, number, number][], technician: string): Tables['drying_logs'] => ({
+    id, project_id: 'p4', log_date: day(12 - d), room, temp, rh, dehumidifiers: dehu, air_movers: am, air_scrubbers: scrub, heaters: 0,
+    readings: readings.map(([material, location, value, goal]) => ({ material, location, value, goal })), technician, created_at: iso(12 - d),
+  })
+  const drying_logs: Tables['drying_logs'][] = [
+    log('l1', 0, 'P2 storage rooms', 66, 78, 3, 8, 2, [['Drywall', 'Room 3 east wall, 12in', 38, 12], ['Wood framing / studs', 'Room 3 bottom plate', 31, 15], ['Concrete', 'Slab at drain', 6.8, 4]], 'Jasmine Lee'),
+    log('l2', 0, 'P2 corridor', 66, 74, 1, 4, 1, [['Drywall', 'South wall, 12in', 29, 12]], 'Jasmine Lee'),
+    log('l3', 1, 'P2 storage rooms', 72, 52, 3, 8, 2, [['Drywall', 'Room 3 east wall, 12in', 24, 12], ['Wood framing / studs', 'Room 3 bottom plate', 22, 15], ['Concrete', 'Slab at drain', 5.6, 4]], 'Jasmine Lee'),
+    log('l4', 1, 'P2 corridor', 72, 50, 1, 4, 1, [['Drywall', 'South wall, 12in', 18, 12]], 'Jasmine Lee'),
+    log('l5', 2, 'P2 storage rooms', 74, 41, 3, 6, 2, [['Drywall', 'Room 3 east wall, 12in', 16, 12], ['Wood framing / studs', 'Room 3 bottom plate', 17, 15], ['Concrete', 'Slab at drain', 4.6, 4]], 'Kwame Asante'),
+    log('l6', 2, 'P2 corridor', 74, 40, 1, 2, 1, [['Drywall', 'South wall, 12in', 11, 12]], 'Kwame Asante'),
+    log('l7', 3, 'P2 storage rooms', 73, 36, 2, 4, 1, [['Drywall', 'Room 3 east wall, 12in', 11, 12], ['Wood framing / studs', 'Room 3 bottom plate', 14, 15], ['Concrete', 'Slab at drain', 3.9, 4]], 'Jasmine Lee'),
+  ]
+  // Job costs
+  const exp = (id: string, project_id: string, daysAgo: number, category: Tables['expenses']['category'], vendor: string, description: string, amount: number, paid_with = 'Company card'): Tables['expenses'] => ({
+    id, project_id, spent_on: day(daysAgo), category, vendor, description, amount, tax: Math.round(amount * 13) / 100, paid_with, created_at: iso(daysAgo),
+  })
+  const expenses: Tables['expenses'][] = [
+    exp('x1', 'p4', 12, 'materials', 'Home Depot', 'Antimicrobial, poly sheeting, PPE', 642.18),
+    exp('x2', 'p4', 11, 'disposal', 'GFL Environmental', 'Bin rental & Category 3 disposal', 1180),
+    exp('x3', 'p4', 12, 'equipment', 'Sunbelt Rentals', 'Extra truck-mount hoses', 215, 'Company account'),
+    exp('x4', 'p3', 9, 'materials', 'IKEA Business', 'Kitchen cabinets & hardware', 6240.5, 'Company account'),
+    exp('x5', 'p3', 8, 'subcontractor', 'Precision Countertops', 'Quartz counters, template & install', 3850, 'Cheque'),
+    exp('x6', 'p3', 3, 'materials', 'Sherwin-Williams', 'Paint & primer', 486.9),
+    exp('x7', 'p2', 30, 'materials', 'Home Depot', 'Framing lumber, insulation, vapour barrier', 2210.44),
+    exp('x8', 'p2', 20, 'materials', 'Floor & Decor', 'Luxury vinyl plank (760 sq ft)', 3420, 'Company account'),
+    exp('x9', 'p2', 25, 'subcontractor', 'Brightline Electric', 'Basement outlets & lighting', 1650, 'Cheque'),
+    exp('x10', 'p1', 150, 'disposal', 'GFL Environmental', 'Drywall & flooring disposal', 890),
+    exp('x11', 'p1', 115, 'materials', 'Rona', 'Drywall, mud, trim', 2875.3),
+  ]
   const sig = (document_id: string, role: string, name: string, title = ''): Tables['signatures'] => ({ id: uid(), document_id, role, name, title, method: 'typed', image: `typed:${name}`, signed_at: documents.find((d) => d.id === document_id)?.signed_at ?? iso(1), ip: '99.230.14.2' })
   return {
     company_settings: [company],
     clients, projects, invoices, payments, documents, inquiries, activity,
+    crew, visits, job_photos: [], drying_logs, expenses,
     signatures: [sig('d1', 'corporation_rep', 'Amanda Liu', 'Property Manager'), sig('d1', 'arctiv_rep', 'Arctiv Representative'), sig('d2', 'owner1', 'Daniel Mensah'), sig('d2', 'owner2', 'Priya Mensah'), sig('d2', 'arctiv_rep', 'Arctiv Representative'), sig('d4', 'property_manager', 'Amanda Liu'), sig('d4', 'arctiv_rep', 'Arctiv Representative')],
     staff: [
       { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200), joined_at: iso(200) },
@@ -269,7 +333,7 @@ function publicDocument(token: string) {
 export const demoBackend: Backend = {
   async list(table) {
     await sleep()
-    const rows = clone(state[table]) as never[]
+    const rows = clone(state[table] ?? []) as never[]
     return rows.sort((a: { created_at?: string; paid_at?: string }, b: { created_at?: string; paid_at?: string }) =>
       String(b.paid_at ?? b.created_at ?? '').localeCompare(String(a.paid_at ?? a.created_at ?? '')))
   },
