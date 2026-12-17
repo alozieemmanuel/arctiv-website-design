@@ -113,7 +113,7 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
     const pid = params.get('project')
     if (pid && (loadingProjects || loadingClients)) return
     if (pid) applyProject(pid)
-    else setD(kind === 'work_authorization' ? { emergency_mitigation: true, include_consumer_notice: true, request_direct_payment: true } : { date_completed: today(), direction_type: 'direct' })
+    else setD(kind === 'work_authorization' ? { emergency_mitigation: true, emergency_start: true, price_limit: emergencyPricing(), include_consumer_notice: true, request_direct_payment: true } : { date_completed: today(), direction_type: 'direct' })
     setReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing, id, projects, ready, loadingProjects, loadingClients])
@@ -147,7 +147,13 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
       type_of_loss: p.loss_type ?? '',
       date_of_loss: p.date_of_loss ?? '',
       ...(kind === 'work_authorization'
-        ? { loss_address: p.loss_address ?? '', po_reference: p.po_number ?? d.po_reference ?? '', emergency_mitigation: d.emergency_mitigation ?? true, include_consumer_notice: true, request_direct_payment: true }
+        ? {
+            loss_address: p.loss_address ?? '', po_reference: p.po_number ?? d.po_reference ?? '', include_consumer_notice: true, request_direct_payment: true, xactimate_ref: p.xactimate_ref ?? '',
+            // Repairs and renovations go ahead on an approved estimate; emergencies start right away
+            ...(p.job_type && p.job_type !== 'emergency'
+              ? { emergency_mitigation: false, emergency_start: false, permanent_repairs: true, price_limit: d.price_limit === emergencyPricing() ? '' : d.price_limit }
+              : { emergency_mitigation: true, emergency_start: true, price_limit: d.price_limit || emergencyPricing() }),
+          }
         : { service_address: p.loss_address ?? '', po_number: p.po_number ?? '', date_completed: p.completion_date ?? today(), direction_type: 'direct' as const }),
     }
     if (p.client_id) applyClient(p.client_id, base)
@@ -155,11 +161,17 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
   }
 
   const set = (k: keyof DocData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setD((p) => ({ ...p, [k]: e.target.value }))
+  function emergencyPricing() {
+    const oh = company?.default_overhead_pct ?? 10
+    const pr = company?.default_profit_pct ?? 5
+    return `Time, materials and equipment at Arctiv's current rates (Xactimate price list for the area), plus ${oh}% overhead, ${pr}% profit and HST`
+  }
   const val = (k: keyof DocData) => (v: string) => setD((p) => ({ ...p, [k]: v }))
   const flag = (k: keyof DocData) => (v: boolean) => setD((p) => ({ ...p, [k]: v }))
 
   const pt = PT[variant]
   const isWA = kind === 'work_authorization'
+  const emergencyWA = isWA && !!d.emergency_mitigation && d.emergency_start === true
   const missing = useMemo(() => {
     const req: [ErrKey, string, unknown][] = [
       [pt.partyKey, pt.partyLabel, d[pt.partyKey]],
@@ -287,13 +299,19 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
             <Card className="p-4">
               <h3 className="text-sm font-semibold mb-3">Work authorized</h3>
               <div className={cn('flex flex-wrap gap-6 mb-3 rounded-lg', err('work_type') && 'ring-1 ring-red-300 bg-red-50/40 p-2 -m-2 mb-1')}>
-                <Checkbox checked={!!d.emergency_mitigation} onChange={flag('emergency_mitigation')} label="Emergency mitigation" />
+                <Checkbox checked={!!d.emergency_mitigation} onChange={(v) => setD((p) => ({ ...p, emergency_mitigation: v, emergency_start: v ? p.emergency_start ?? true : false, price_limit: v && !p.price_limit ? emergencyPricing() : p.price_limit }))} label="Emergency mitigation" />
                 <Checkbox checked={!!d.permanent_repairs} onChange={flag('permanent_repairs')} label="Permanent repairs / rebuild" />
               </div>
               {err('work_type') && <p className="text-2xs text-red-600 -mt-1 mb-2">Choose at least one</p>}
+              {d.emergency_mitigation && (
+                <div className="mb-3 rounded-lg bg-ink-50 border border-ink-150 p-3">
+                  <Checkbox checked={d.emergency_start === true} onChange={flag('emergency_start')} label="Start immediately. Scope is found on site" description="The authorization becomes the binding agreement to pay for the emergency work performed, with no estimate needed first. Adds the emergency-work notice." />
+                </div>
+              )}
               <div className="space-y-3">
-                <Field label="Work to be done or estimate reference" required error={err('scope')}><Textarea rows={2} value={d.scope ?? ''} onChange={set('scope')} placeholder="e.g. Water extraction, drying and removal of wet drywall in basement. See estimate EST-1002." /></Field>
-                <Field label="Agreed price or limit (CAD incl. HST) / rate sheet" hint="An amount, a not-to-exceed limit, or “as per rate sheet”"><Textarea rows={2} value={d.price_limit ?? ''} onChange={set('price_limit')} placeholder="Not to exceed $12,500.00 incl. HST" /></Field>
+                <Field label={emergencyWA ? 'Emergency work / scope found on site' : 'Work to be done or estimate reference'} required error={err('scope')}><Textarea rows={2} value={d.scope ?? ''} onChange={set('scope')} placeholder={emergencyWA ? 'e.g. Emergency water mitigation: extraction, removal of wet materials, containment and structural drying. Full scope documented on site.' : 'e.g. Rebuild per approved estimate EST-1002.'} /></Field>
+                <Field label={emergencyWA ? 'Pricing basis' : 'Agreed price or limit (CAD incl. HST) / rate sheet'} hint={emergencyWA ? 'How the emergency work will be priced' : 'An amount, a not-to-exceed limit, or “as per approved estimate”'}><Textarea rows={2} value={d.price_limit ?? ''} onChange={set('price_limit')} placeholder={emergencyWA ? emergencyPricing() : 'As per approved estimate EST-1002'} /></Field>
+                <Field label="Xactimate estimate / file" hint="Optional"><Input value={d.xactimate_ref ?? ''} onChange={set('xactimate_ref')} /></Field>
               </div>
             </Card>
           )}
@@ -307,7 +325,7 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
               {isWA ? (
                 <div className="col-span-2 space-y-2.5 pt-1">
                   <Checkbox checked={!!d.request_direct_payment} onChange={flag('request_direct_payment')} label="Direct the insurer to pay Arctiv directly or as a joint payee" />
-                  {pt.consumer && <Checkbox checked={!!d.include_consumer_notice} onChange={flag('include_consumer_notice')} label="Include the 10-day cancellation notice" description="Ontario Consumer Protection Act, for agreements signed at the consumer's home" />}
+                  {pt.consumer && <Checkbox checked={!!d.include_consumer_notice} onChange={flag('include_consumer_notice')} label="Include the 10-day cancellation notice" description={emergencyWA ? "Ontario Consumer Protection Act. The emergency-work notice is added too: cancelling doesn't cancel payment for emergency work already done." : "Ontario Consumer Protection Act, for agreements signed at the consumer's home"} />}
                 </div>
               ) : (
                 <Field label="Direction of payment" className="col-span-2">

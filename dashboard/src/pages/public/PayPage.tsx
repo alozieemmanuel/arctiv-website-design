@@ -14,7 +14,8 @@ import type { Invoice, PublicCompany } from '@/lib/types'
 interface Data {
   invoice: Invoice
   company: PublicCompany
-  project: { job_number?: string; name?: string; loss_address?: string; claim_number?: string; insurer?: string } | null
+  project: { job_number?: string; name?: string; loss_address?: string; claim_number?: string; insurer?: string; xactimate_ref?: string } | null
+  authorization?: { number?: string; signed_at?: string } | null
   payments: { amount: number; method: string; paid_at: string }[]
 }
 
@@ -70,7 +71,7 @@ export function PayPage() {
   const isVoid = inv.status === 'void'
   const paid = inv.status === 'paid'
   const cardOk = !isEst && !isVoid && !paid && inv.allow_card && company.card_payments_enabled && inv.balance > 0
-  const deposit = inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
+  const deposit = isEst && inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
   const canRespond = isEst && ['sent', 'viewed'].includes(inv.status)
 
   const payNow = async () => {
@@ -112,7 +113,7 @@ export function PayPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="print-area">
           <FitWidth>
-            <InvoiceDocument invoice={inv} company={company} project={data.project} payAction={payButton} acceptAction={acceptAction} />
+            <InvoiceDocument invoice={inv} company={company} project={data.project} authorization={data.authorization} payAction={payButton} acceptAction={acceptAction} />
           </FitWidth>
         </div>
 

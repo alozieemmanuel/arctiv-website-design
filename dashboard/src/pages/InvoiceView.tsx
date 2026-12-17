@@ -11,6 +11,8 @@ import { invalidate, useCompany, useTable } from '@/lib/store'
 import { ago, daysOverdue, fmtDate, invoiceDisplayStatus, money, PAYMENT_METHODS } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { appUrl } from '@/lib/supabase'
+import { ProgressBilling } from '@/components/ProgressBilling'
+import { STAGE_LABEL } from '@/lib/billing'
 
 export const publicUrl = (path: string) => appUrl(path)
 
@@ -23,6 +25,7 @@ export function InvoiceView() {
   const { data: payments } = useTable('payments')
   const { data: projects } = useTable('projects')
   const { data: activity } = useTable('activity')
+  const { data: documents } = useTable('documents')
   const inv = invoices.find((i) => i.id === id)
   const [send, setSend] = useState<null | 'invoice' | 'reminder'>(null)
   const [pay, setPay] = useState(false)
@@ -44,6 +47,9 @@ export function InvoiceView() {
   const events = activity.filter((a) => a.entity_id === inv.id)
   const link = publicUrl(`/pay/${inv.public_token}`)
   const canSend = inv.status !== 'void'
+  const wa = documents.filter((d) => inv.project_id && d.project_id === inv.project_id && d.kind === 'work_authorization' && d.status === 'signed').sort((a, b) => String(b.signed_at).localeCompare(String(a.signed_at)))[0]
+  const hasSchedule = isEst && (inv.payment_schedule ?? []).some((s) => Number(s.pct) > 0)
+  const srcEst = inv.source_estimate_id ? invoices.find((i) => i.id === inv.source_estimate_id) : undefined
 
   const copyLink = async () => {
     if (inv.status === 'draft') await db.update('invoices', inv.id, { status: 'sent', sent_at: new Date().toISOString() })
@@ -53,7 +59,7 @@ export function InvoiceView() {
   }
   const duplicate = async () => {
     const { id: _i, number: _n, public_token: _p, created_at: _c, sent_at: _s, viewed_at: _v, paid_at: _pa, accepted_at: _a, accepted_by: _ab, acceptance_signature: _as, ...rest } = inv
-    const row = await db.insert('invoices', { ...rest, status: 'draft', amount_paid: 0, issue_date: new Date().toISOString().slice(0, 10) })
+    const row = await db.insert('invoices', { ...rest, status: 'draft', amount_paid: 0, billing_stage: null, stage_pct: null, source_estimate_id: null, issue_date: new Date().toISOString().slice(0, 10) })
     invalidate('invoices')
     toast.success(`Duplicated as ${row.number}`)
     nav(`/invoices/${row.id}/edit`)
@@ -71,7 +77,7 @@ export function InvoiceView() {
           <Button icon={<Printer className="w-3.5 h-3.5" />} onClick={() => window.print()}>PDF</Button>
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/${inv.id}/edit`)} disabled={inv.status === 'void'}>Edit</Button>
           {isEst && ['accepted', 'sent', 'viewed'].includes(inv.status) && (
-            <Button variant="primary" icon={<ArrowRightLeft className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/new?from=${inv.id}`)}>Convert to invoice</Button>
+            <Button variant={hasSchedule ? 'secondary' : 'primary'} icon={<ArrowRightLeft className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/new?from=${inv.id}`)}>{hasSchedule ? 'Bill in full' : 'Convert to invoice'}</Button>
           )}
           {!isEst && inv.balance > 0 && inv.status !== 'void' && <Button variant="primary" icon={<Wallet className="w-3.5 h-3.5" />} onClick={() => setPay(true)}>Record payment</Button>}
           {canSend && <Button variant="accent" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setSend('invoice')}>{inv.sent_at ? 'Resend' : 'Send'}</Button>}
@@ -88,7 +94,7 @@ export function InvoiceView() {
 
       <div className="grid grid-cols-1 2xl:grid-cols-[auto_340px] xl:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-4 sm:p-6 overflow-x-auto flex justify-center">
-          <InvoiceDocument invoice={inv} company={company} project={project} payUrl={link} />
+          <InvoiceDocument invoice={inv} company={company} project={project} payUrl={link} authorization={wa ? { number: wa.number, signed_at: wa.signed_at } : null} />
         </div>
 
         <div className="no-print space-y-4 xl:sticky xl:top-[72px]">
@@ -122,6 +128,13 @@ export function InvoiceView() {
             />
           </Card>
 
+          {hasSchedule && <ProgressBilling estimate={inv} invoices={invoices} />}
+          {!isEst && inv.billing_stage && srcEst && (
+            <Card className="p-4">
+              <p className="text-xs text-ink-500">{STAGE_LABEL[inv.billing_stage]} · {inv.stage_pct}% of approved estimate</p>
+              <Link to={`/invoices/${srcEst.id}`} className="text-sm font-semibold text-copper-600 hover:underline">{srcEst.number} · {money(srcEst.total)}</Link>
+            </Card>
+          )}
           {!isEst && (
             <Card className="p-4">
               <div className="flex items-center justify-between mb-2">

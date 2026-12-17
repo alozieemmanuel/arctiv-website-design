@@ -8,6 +8,8 @@ import { Confirm, ProjectDialog } from '@/components/dialogs'
 import { invalidate, useRow, useTable } from '@/lib/store'
 import { db } from '@/lib/db'
 import { DOC_LABEL, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
+import { ProgressBilling } from '@/components/ProgressBilling'
+import { jobTypeLabel, payerFor, payerLabel } from '@/lib/billing'
 
 export function Projects() {
   const nav = useNavigate()
@@ -49,7 +51,7 @@ export function Projects() {
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id} className="tr-link" onClick={() => nav(`/projects/${p.id}`)}>
-                    <td className="td"><div className="font-medium text-ink-900">{p.name}</div><div className="text-xs text-ink-500">{p.job_number} · {p.loss_address}</div></td>
+                    <td className="td"><div className="font-medium text-ink-900">{p.name}</div><div className="text-xs text-ink-500"><span className="font-mono">{p.job_number}</span>{p.job_type ? ` · ${jobTypeLabel(p.job_type)}` : ''} · {p.loss_address}</div></td>
                     <td className="td text-ink-700">{client(p.client_id)?.name ?? '—'}</td>
                     <td className="td hidden lg:table-cell text-ink-600"><div>{p.loss_type || '—'}</div><div className="text-xs text-ink-400">{p.date_of_loss ? fmtDate(p.date_of_loss) : ''}</div></td>
                     <td className="td hidden md:table-cell text-ink-600"><div>{p.insurer || '—'}</div><div className="text-xs text-ink-400">{p.claim_number}</div></td>
@@ -85,6 +87,9 @@ export function ProjectDetail() {
   const paid = real.reduce((a, i) => a + i.amount_paid, 0)
   const hasWA = docs.some((d) => d.kind === 'work_authorization' && d.status === 'signed')
   const hasCOS = docs.some((d) => d.kind === 'certificate' && d.status === 'signed')
+  const emergency = p.job_type === 'emergency'
+  const estimates = inv.filter((i) => i.kind === 'estimate' && i.status !== 'void' && (i.payment_schedule ?? []).some((s) => Number(s.pct) > 0))
+  const approvedEst = inv.some((i) => i.kind === 'estimate' && ['accepted', 'converted'].includes(i.status))
   const q = `project=${p.id}`
 
   return (
@@ -92,7 +97,7 @@ export function ProjectDetail() {
       <PageHeader
         back={<Link to="/projects" className="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-800 mb-2"><ArrowLeft className="w-3 h-3" /> Projects</Link>}
         title={p.name}
-        subtitle={<span className="flex items-center gap-2">{p.job_number} <StatusBadge status={p.status} /></span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">Job / file # {p.job_number}</span>{p.job_type && <span className="text-xs rounded-md bg-ink-100 px-1.5 py-0.5 text-ink-600">{jobTypeLabel(p.job_type)}</span>}<StatusBadge status={p.status} /></span>}
         actions={
           <>
             <Button variant="ghost" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setDel(true)}>Delete</Button>
@@ -105,8 +110,8 @@ export function ProjectDetail() {
       <Card className="p-4 mb-4">
         <p className="text-2xs font-semibold uppercase tracking-wider text-ink-400 mb-3">Job paperwork</p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          <Step done={hasWA} icon={<ClipboardSignature className="w-4 h-4" />} title="Work authorization" sub={hasWA ? 'Signed' : 'Get signed before work starts'} onClick={() => nav(`/authorizations/new?${q}`)} />
-          <Step done={inv.some((i) => i.kind === 'estimate')} icon={<FileText className="w-4 h-4" />} title="Estimate" sub={inv.some((i) => i.kind === 'estimate' && i.status === 'accepted') ? 'Approved' : 'Scope & pricing'} onClick={() => nav(`/estimates/new?${q}`)} />
+          <Step done={hasWA} icon={<ClipboardSignature className="w-4 h-4" />} title="Work authorization" sub={hasWA ? (emergency ? 'Signed · binding agreement to pay' : 'Signed') : emergency ? 'Binding document. Sign before work starts' : 'Get signed before work starts'} onClick={() => nav(`/authorizations/new?${q}`)} />
+          <Step done={emergency ? approvedEst : inv.some((i) => i.kind === 'estimate')} optional={emergency && !inv.some((i) => i.kind === 'estimate')} icon={<FileText className="w-4 h-4" />} title={emergency ? 'Estimate (optional)' : 'Estimate'} sub={approvedEst ? 'Approved' : emergency ? 'Not needed for emergency work. Bill on the signed authorization' : 'Approve scope, price & deposit before work'} onClick={() => nav(`/estimates/new?${q}`)} />
           <Step done={hasCOS} icon={<BadgeCheck className="w-4 h-4" />} title="Certificate of satisfaction" sub={hasCOS ? 'Signed' : 'When work is complete'} onClick={() => nav(`/certificates/new?${q}`)} />
           <Step done={billed > 0 && paid >= billed} icon={<Receipt className="w-4 h-4" />} title="Invoice & payment" sub={billed ? `${money(paid)} of ${money(billed)} paid` : 'Bill the client or insurer'} onClick={() => nav(`/invoices/new?${q}`)} />
         </div>
@@ -124,6 +129,9 @@ export function ProjectDetail() {
             <KV label="Started">{p.start_date ? fmtDate(p.start_date) : ''}</KV>
             <KV label="Completed">{p.completion_date ? fmtDate(p.completion_date) : ''}</KV>
             <KV label="Contract value">{p.contract_value ? money(p.contract_value) : ''}</KV>
+            <KV label="Type of work">{jobTypeLabel(p.job_type)}</KV>
+            <KV label="Who pays">{payerLabel(payerFor(p, c))}{p.payer_type ? '' : ' (auto)'}</KV>
+            <KV label="Xactimate file">{p.xactimate_ref}</KV>
           </Card>
           <Card className="p-4">
             <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-copper-500" />Insurance claim</h3>
@@ -142,6 +150,7 @@ export function ProjectDetail() {
             <Card className="p-3.5"><p className="text-2xs text-ink-500">Collected</p><p className="text-base font-bold num mt-0.5 text-emerald-600">{money(paid)}</p></Card>
             <Card className="p-3.5"><p className="text-2xs text-ink-500">Outstanding</p><p className="text-base font-bold num mt-0.5 text-copper-600">{money(real.reduce((a, i) => a + i.balance, 0))}</p></Card>
           </div>
+          {estimates.map((e) => <ProgressBilling key={e.id} estimate={e} invoices={invoices} compact />)}
           <Card>
             <CardHeader title="Invoices & estimates" action={<div className="flex gap-1.5"><Button size="xs" onClick={() => nav(`/estimates/new?${q}`)}>New estimate</Button><Button size="xs" variant="primary" onClick={() => nav(`/invoices/new?${q}`)}>New invoice</Button></div>} />
             {inv.length === 0 ? <p className="px-4 pb-4 text-xs text-ink-400">Nothing yet.</p> : (
@@ -180,9 +189,9 @@ export function ProjectDetail() {
   )
 }
 
-function Step({ done, icon, title, sub, onClick }: { done: boolean; icon: React.ReactNode; title: string; sub: string; onClick: () => void }) {
+function Step({ done, optional, icon, title, sub, onClick }: { done: boolean; optional?: boolean; icon: React.ReactNode; title: string; sub: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`text-left rounded-xl border p-3 transition hover:shadow-card ${done ? 'border-emerald-200 bg-emerald-50/50' : 'border-ink-150 hover:border-copper-300'}`}>
+    <button onClick={onClick} className={`text-left rounded-xl border p-3 transition hover:shadow-card ${done ? 'border-emerald-200 bg-emerald-50/50' : optional ? 'border-dashed border-ink-200 hover:border-copper-300' : 'border-ink-150 hover:border-copper-300'}`}>
       <div className="flex items-center justify-between">
         <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-ink-100 text-ink-500'}`}>{icon}</span>
         {done ? <span className="text-2xs font-semibold text-emerald-700">✓ Done</span> : <Plus className="w-3.5 h-3.5 text-ink-400" />}

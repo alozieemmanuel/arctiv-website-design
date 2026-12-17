@@ -14,6 +14,12 @@ interface ProjectInfo {
   loss_address?: string | null
   claim_number?: string | null
   insurer?: string | null
+  xactimate_ref?: string | null
+}
+
+export interface AuthorizationInfo {
+  number?: string | null
+  signed_at?: string | null
 }
 
 export function InvoiceDocument({
@@ -23,6 +29,7 @@ export function InvoiceDocument({
   payUrl,
   payAction,
   acceptAction,
+  authorization,
 }: {
   invoice: Invoice
   company?: Partial<PublicCompany> | null
@@ -30,11 +37,15 @@ export function InvoiceDocument({
   payUrl?: string
   payAction?: ReactNode
   acceptAction?: ReactNode
+  /** The signed work authorization this job's work was done under */
+  authorization?: AuthorizationInfo | null
 }) {
   const isEst = inv.kind === 'estimate'
   const b = inv.bill_to ?? {}
   const paid = inv.status === 'paid'
-  const deposit = inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
+  const schedule = isEst ? (inv.payment_schedule ?? []).filter((s) => Number(s.pct) > 0) : []
+  const deposit = !schedule.length && inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
+  const op = Number(inv.overhead_total) > 0 || Number(inv.profit_total) > 0
   const cardOn = inv.allow_card && company?.card_payments_enabled !== false
   const etOn = inv.allow_etransfer && company?.etransfer_enabled !== false
   const chequeOn = company?.cheque_enabled !== false
@@ -51,6 +62,7 @@ export function InvoiceDocument({
         { label: isEst ? 'Valid until' : 'Due date', value: fmtDate(inv.due_date) },
         ...(project?.job_number ? [{ label: 'Job #', value: project.job_number }] : []),
         ...(inv.po_number ? [{ label: 'PO #', value: inv.po_number }] : []),
+        ...(!inv.po_number && project?.xactimate_ref ? [{ label: 'Xactimate', value: project.xactimate_ref }] : []),
       ]}
       highlight={
         isEst
@@ -131,6 +143,27 @@ export function InvoiceDocument({
       {/* totals + payment */}
       <div className="grid grid-cols-[1fr_2.55in] gap-7 mt-5">
         <div className="space-y-3.5 min-w-0">
+          {!isEst && authorization?.number && (
+            <div className="text-[9.3px] text-ink-600 leading-[1.5]">
+              Work performed under signed work authorization <b style={{ color: NAVY }}>{authorization.number}</b>{authorization.signed_at ? `, signed ${fmtDate(authorization.signed_at)}` : ''}.
+            </div>
+          )}
+          {schedule.length > 0 && (
+            <div>
+              <div className="doc-label">Payment schedule</div>
+              <table className="w-full text-[9.5px] mt-1">
+                <tbody>
+                  {schedule.map((s) => (
+                    <tr key={s.stage} className="border-b border-ink-150">
+                      <td className="py-1 pr-2 font-semibold whitespace-nowrap" style={{ color: NAVY }}>{Number(s.pct)}%</td>
+                      <td className="py-1 px-2 text-ink-600">{s.label}</td>
+                      <td className="py-1 pl-2 text-right num font-semibold" style={{ color: NAVY }}>{money(Math.round(inv.total * Number(s.pct)) / 100)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {!isEst && !paid && (cardOn || etOn || chequeOn) && (
             <div>
               <div className="doc-label">How to pay</div>
@@ -166,8 +199,10 @@ export function InvoiceDocument({
 
         <div>
           <div className="text-[10.5px] space-y-[7px]">
-            <Row label="Subtotal" value={money(inv.subtotal)} />
+            <Row label={op ? 'Line item total' : 'Subtotal'} value={money(inv.subtotal)} />
             {inv.discount_total > 0 && <Row label={`Discount${inv.discount_type === 'percent' ? ` (${inv.discount_value}%)` : ''}`} value={`−${money(inv.discount_total)}`} />}
+            {Number(inv.overhead_total) > 0 && <Row label={`Overhead (${Number(inv.overhead_pct)}%)`} value={money(inv.overhead_total)} />}
+            {Number(inv.profit_total) > 0 && <Row label={`Profit (${Number(inv.profit_pct)}%)`} value={money(inv.profit_total)} />}
             <Row label={`HST (${Number(inv.tax_rate)}%)`} value={money(inv.tax_total)} />
           </div>
           <div className="mt-2.5 rounded-[8px] px-3 py-2.5 flex items-center justify-between text-white" style={{ background: NAVY }}>
@@ -212,7 +247,7 @@ export function InvoiceDocument({
             </div>
           </div>
           <div className="text-[9px] text-ink-500 leading-[1.6] self-end">
-            Prices are in Canadian dollars{Number(inv.tax_rate) ? ' and include HST where shown' : ''}. This estimate is valid until {fmtDate(inv.due_date)}. Hidden damage found once work begins may require a change order, approved in writing before that work proceeds.
+            Prices are in Canadian dollars{Number(inv.tax_rate) ? ' and include HST where shown' : ''}. This estimate is valid until {fmtDate(inv.due_date)}. Hidden damage found once work begins may require a change order, approved in writing before that work proceeds.{schedule.some((s) => s.stage === 'deposit') ? ' Work begins once the deposit is received.' : ''}
           </div>
         </div>
       )}

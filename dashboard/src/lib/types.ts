@@ -63,7 +63,22 @@ export interface Project {
   contract_value?: number | null
   notes?: string | null
   inquiry_id?: string | null
+  /** Emergency mitigation, repairs after the emergency, or renovation */
+  job_type?: JobType | null
+  /** Who pays: decides the deposit rule (null = worked out from the client and claim) */
+  payer_type?: PayerType | null
+  /** Xactimate estimate / XactAnalysis assignment this job relates to */
+  xactimate_ref?: string | null
   created_at: string
+}
+
+export type JobType = 'emergency' | 'repairs' | 'renovation'
+export type PayerType = 'private' | 'corporate' | 'insurance'
+export type BillingStage = 'deposit' | 'progress' | 'final'
+export interface ScheduleStage {
+  stage: BillingStage
+  label: string
+  pct: number
 }
 
 export interface LineItem {
@@ -103,6 +118,10 @@ export interface Invoice {
   deposit_pct: number
   subtotal: number
   discount_total: number
+  overhead_pct: number
+  profit_pct: number
+  overhead_total: number
+  profit_total: number
   tax_total: number
   total: number
   holdback_total: number
@@ -114,6 +133,11 @@ export interface Invoice {
   allow_etransfer: boolean
   public_token: string
   source_estimate_id?: string | null
+  /** Estimates: how the approved amount is billed */
+  payment_schedule?: ScheduleStage[]
+  /** Invoices: which stage of the estimate's schedule this invoice bills */
+  billing_stage?: BillingStage | null
+  stage_pct?: number | null
   sent_at?: string | null
   viewed_at?: string | null
   paid_at?: string | null
@@ -174,6 +198,9 @@ export interface DocData {
   price_limit?: string
   request_direct_payment?: boolean
   include_consumer_notice?: boolean
+  /** Client asked for emergency work to begin immediately */
+  emergency_start?: boolean
+  xactimate_ref?: string
   // certificate
   service_address?: string
   po_number?: string
@@ -260,6 +287,14 @@ export interface Company {
   next_cos: number
   next_job: number
   default_tax_rate: number
+  default_overhead_pct: number
+  default_profit_pct: number
+  /** Corporate / insurance jobs above this need a deposit */
+  deposit_threshold: number
+  large_deposit_pct: number
+  private_deposit_pct: number
+  private_progress_pct: number
+  private_final_pct: number
   default_terms_days: number
   default_invoice_notes?: string
   default_invoice_terms?: string
@@ -271,13 +306,14 @@ export interface Company {
   cheque_enabled: boolean
   cheque_payable_to?: string
   consumer_notice?: string
+  emergency_notice?: string
   reminders_enabled: boolean
   reminder_days_before: number
   reminder_days_after: number[]
   email_signature?: string
 }
 
-export type PublicCompany = Pick<Company, 'company_name' | 'legal_name' | 'tagline' | 'email' | 'phone' | 'website' | 'address_line' | 'city' | 'province' | 'postal_code' | 'hst_number' | 'logo_url' | 'card_payments_enabled' | 'etransfer_enabled' | 'etransfer_email' | 'etransfer_instructions' | 'cheque_enabled' | 'cheque_payable_to' | 'consumer_notice'>
+export type PublicCompany = Pick<Company, 'company_name' | 'legal_name' | 'tagline' | 'email' | 'phone' | 'website' | 'address_line' | 'city' | 'province' | 'postal_code' | 'hst_number' | 'logo_url' | 'card_payments_enabled' | 'etransfer_enabled' | 'etransfer_email' | 'etransfer_instructions' | 'cheque_enabled' | 'cheque_payable_to' | 'consumer_notice' | 'emergency_notice'>
 
 export interface Tables {
   clients: Client
