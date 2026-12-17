@@ -127,6 +127,12 @@ export function Settings() {
                   <Field label="Corporate / insurance jobs over" hint="Need a deposit above this"><AmountInput value={f.deposit_threshold} onValue={(n) => setF({ ...f, deposit_threshold: n ?? 0 })} /></Field>
                   <Field label="Their deposit %" hint="Confirm with management"><Input type="number" min="0" max="100" value={f.large_deposit_pct} onChange={set('large_deposit_pct')} /></Field>
                 </div>
+                <h3 className="text-sm font-semibold mt-6">Job costing & field</h3>
+                <p className="text-xs text-ink-500 mt-0.5 mb-4">Crew hours on completed visits count as a job cost at this hourly rate (leave 0 to skip).</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <Field label="Crew labour cost / hour" hint="Wages + burden, not the billing rate"><AmountInput value={f.labour_cost_rate} onValue={(n) => setF({ ...f, labour_cost_rate: n ?? 0 })} /></Field>
+                  <Field label="Drying log temperature"><Select value={f.temp_unit ?? 'F'} onChange={(e) => setF({ ...f, temp_unit: e.target.value as 'C' | 'F' })}><option value="F">°F</option><option value="C">°C</option></Select></Field>
+                </div>
                 {Number(f.private_deposit_pct) + Number(f.private_progress_pct) + Number(f.private_final_pct) !== 100 && <p className="text-2xs text-red-600 mt-2">Private-owner stages add up to {Number(f.private_deposit_pct) + Number(f.private_progress_pct) + Number(f.private_final_pct)}%. They should add up to 100%.</p>}
               </Card>
               <Card className="p-5 space-y-4">

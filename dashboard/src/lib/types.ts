@@ -311,9 +311,95 @@ export interface Company {
   reminder_days_before: number
   reminder_days_after: number[]
   email_signature?: string
+  /** Temperature unit for drying logs */
+  temp_unit: 'C' | 'F'
+  /** Internal hourly cost of a crew member, for job costing (0 = not used) */
+  labour_cost_rate: number
 }
 
 export type PublicCompany = Pick<Company, 'company_name' | 'legal_name' | 'tagline' | 'email' | 'phone' | 'website' | 'address_line' | 'city' | 'province' | 'postal_code' | 'hst_number' | 'logo_url' | 'card_payments_enabled' | 'etransfer_enabled' | 'etransfer_email' | 'etransfer_instructions' | 'cheque_enabled' | 'cheque_payable_to' | 'consumer_notice' | 'emergency_notice'>
+
+export type VisitType = 'emergency' | 'mitigation' | 'monitoring' | 'repairs' | 'inspection' | 'other'
+export type VisitStatus = 'scheduled' | 'in_progress' | 'done' | 'cancelled'
+
+export interface Crew {
+  id: string
+  name: string
+  trade?: string | null
+  phone?: string | null
+  email?: string | null
+  staff_id?: string | null
+  color?: string | null
+  active: boolean
+  created_at: string
+}
+
+export interface Visit {
+  id: string
+  project_id?: string | null
+  title: string
+  visit_type: VisitType
+  start_at: string
+  end_at?: string | null
+  crew_ids: string[]
+  status: VisitStatus
+  address?: string | null
+  notes?: string | null
+  created_at: string
+}
+
+export interface JobPhoto {
+  id: string
+  project_id: string
+  /** Storage path in the job-files bucket (a data URL in demo mode) */
+  path: string
+  room?: string | null
+  caption?: string | null
+  taken_at: string
+  created_at: string
+}
+
+export interface MoistureReading {
+  material: string
+  location?: string
+  value: number | null
+  /** Dry standard / goal for this material */
+  goal: number | null
+}
+
+export interface DryingLog {
+  id: string
+  project_id: string
+  log_date: string
+  room: string
+  temp?: number | null
+  rh?: number | null
+  dehumidifiers: number
+  air_movers: number
+  air_scrubbers: number
+  heaters: number
+  readings: MoistureReading[]
+  technician?: string | null
+  notes?: string | null
+  created_at: string
+}
+
+export type ExpenseCategory = 'materials' | 'labour' | 'subcontractor' | 'equipment' | 'disposal' | 'permits' | 'travel' | 'other'
+export interface Expense {
+  id: string
+  project_id?: string | null
+  spent_on: string
+  category: ExpenseCategory
+  vendor?: string | null
+  description?: string | null
+  /** Before tax */
+  amount: number
+  tax: number
+  paid_with?: string | null
+  receipt_path?: string | null
+  notes?: string | null
+  created_at: string
+}
 
 export interface Tables {
   clients: Client
@@ -326,5 +412,10 @@ export interface Tables {
   activity: Activity
   staff: Staff
   company_settings: Company
+  crew: Crew
+  visits: Visit
+  job_photos: JobPhoto
+  drying_logs: DryingLog
+  expenses: Expense
 }
 export type TableName = keyof Tables

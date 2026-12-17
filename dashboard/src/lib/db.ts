@@ -15,6 +15,11 @@ export interface Backend {
 const ORDER: Partial<Record<TableName, string>> = {
   activity: 'created_at',
   payments: 'paid_at',
+  visits: 'start_at',
+  drying_logs: 'log_date',
+  expenses: 'spent_on',
+  job_photos: 'taken_at',
+  crew: 'name',
 }
 
 const sb = (): Backend => {

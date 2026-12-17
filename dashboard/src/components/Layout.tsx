@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Inbox, Users, HardHat, FileText, Receipt, CreditCard, ClipboardSignature, BadgeCheck, Settings,
-  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, type LucideIcon,
+  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, CalendarDays, Banknote, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { roleLabel } from '@/lib/roles'
@@ -63,11 +63,13 @@ function Sidebar({ onClose }: { onClose: () => void }) {
     { title: 'Clients & jobs', tour: 'sec-clients', items: [
       { to: '/clients', label: 'Clients', icon: Users },
       { to: '/projects', label: 'Projects', icon: HardHat },
+      { to: '/schedule', label: 'Schedule', icon: CalendarDays },
     ] },
     { title: 'Billing', tour: 'sec-billing', items: [
       { to: '/estimates', label: 'Estimates', icon: FileText },
       { to: '/invoices', label: 'Invoices', icon: Receipt },
       { to: '/payments', label: 'Payments', icon: CreditCard },
+      { to: '/expenses', label: 'Expenses', icon: Banknote },
     ] },
     { title: 'Documents', tour: 'sec-documents', items: [
       { to: '/authorizations', label: 'Work Authorizations', icon: ClipboardSignature, count: awaiting || undefined },
@@ -135,6 +137,7 @@ const CREATE: { group: string; items: { label: string; desc: string; icon: Lucid
   { group: 'Billing', items: [
     { label: 'Invoice', desc: 'Bill a client with a Pay Now link', icon: Receipt, to: '/invoices/new', tone: 'bg-copper-50 text-copper-600' },
     { label: 'Estimate', desc: 'Quote the scope for approval', icon: FileText, to: '/estimates/new', tone: 'bg-copper-50 text-copper-600' },
+    { label: 'Expense', desc: 'Record a job cost or receipt', icon: Banknote, to: '/expenses?new=1', tone: 'bg-copper-50 text-copper-600' },
   ] },
   { group: 'Documents', items: [
     { label: 'Work authorization', desc: 'Get approval before work starts', icon: ClipboardSignature, to: '/authorizations/new', tone: 'bg-navy-50 text-navy-800' },
@@ -143,6 +146,7 @@ const CREATE: { group: string; items: { label: string; desc: string; icon: Lucid
   { group: 'Clients & jobs', items: [
     { label: 'Client', desc: 'Owner, condo, landlord or business', icon: Users, to: '/clients?new=1', tone: 'bg-emerald-50 text-emerald-700' },
     { label: 'Project', desc: 'A job with its claim details', icon: HardHat, to: '/projects?new=1', tone: 'bg-emerald-50 text-emerald-700' },
+    { label: 'Site visit', desc: 'Schedule the crew for a job', icon: CalendarDays, to: '/schedule?new=1', tone: 'bg-emerald-50 text-emerald-700' },
   ] },
 ]
 

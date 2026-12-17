@@ -9,6 +9,7 @@ import { invalidate, useRow, useTable } from '@/lib/store'
 import { db } from '@/lib/db'
 import { DOC_LABEL, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
 import { ProgressBilling } from '@/components/ProgressBilling'
+import { ProjectCosts, ProjectDrying, ProjectPhotos, ProjectSchedule } from './ProjectField'
 import { jobTypeLabel, payerFor, payerLabel } from '@/lib/billing'
 
 export function Projects() {
@@ -69,9 +70,18 @@ export function Projects() {
   )
 }
 
+type ProjectTab = 'overview' | 'schedule' | 'photos' | 'drying' | 'costs'
+
 export function ProjectDetail() {
   const { id } = useParams()
   const nav = useNavigate()
+  const [sp, setSp] = useSearchParams()
+  const tab = (sp.get('tab') as ProjectTab) || 'overview'
+  const setTab = (t: ProjectTab) => setSp(t === 'overview' ? {} : { tab: t }, { replace: true })
+  const { data: visitsAll } = useTable('visits')
+  const { data: photosAll } = useTable('job_photos')
+  const { data: logsAll } = useTable('drying_logs')
+  const { data: expensesAll } = useTable('expenses')
   const { row: p, loading } = useRow('projects', id)
   const { data: clients } = useTable('clients')
   const { data: invoices } = useTable('invoices')
@@ -106,6 +116,20 @@ export function ProjectDetail() {
         }
       />
 
+      <div className="mb-4 overflow-x-auto">
+        <Tabs value={tab} onChange={setTab} items={[
+          { value: 'overview', label: 'Overview' },
+          { value: 'schedule', label: 'Schedule', count: visitsAll.filter((v) => v.project_id === p.id).length },
+          { value: 'photos', label: 'Photos', count: photosAll.filter((x) => x.project_id === p.id).length },
+          { value: 'drying', label: 'Drying', count: new Set(logsAll.filter((l) => l.project_id === p.id).map((l) => l.log_date)).size },
+          { value: 'costs', label: 'Costs', count: expensesAll.filter((e) => e.project_id === p.id).length },
+        ]} />
+      </div>
+      {tab === 'schedule' && <ProjectSchedule project={p} />}
+      {tab === 'photos' && <ProjectPhotos project={p} />}
+      {tab === 'drying' && <ProjectDrying project={p} />}
+      {tab === 'costs' && <ProjectCosts project={p} />}
+      {tab === 'overview' && <>
       {/* Job lifecycle */}
       <Card className="p-4 mb-4">
         <p className="text-2xs font-semibold uppercase tracking-wider text-ink-400 mb-3">Job paperwork</p>
@@ -183,6 +207,7 @@ export function ProjectDetail() {
           {p.notes && <Card className="p-4"><h3 className="text-sm font-semibold mb-1.5">Notes</h3><p className="text-sm text-ink-600 whitespace-pre-line">{p.notes}</p></Card>}
         </div>
       </div>
+      </>}
       <ProjectDialog open={edit} onClose={() => setEdit(false)} project={p} />
       <Confirm open={del} onClose={() => setDel(false)} title="Delete project?" message="Linked invoices and documents are kept but unlinked." onConfirm={async () => { await db.remove('projects', p.id); invalidate('projects'); toast.success('Project deleted'); nav('/projects') }} />
     </>

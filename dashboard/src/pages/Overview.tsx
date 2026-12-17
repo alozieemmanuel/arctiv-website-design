@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { format, startOfMonth, subMonths } from 'date-fns'
 import { AlertTriangle, ArrowUpRight, Inbox, Wallet, TrendingUp, ClipboardSignature, Receipt, FileText, ChevronRight, Table2, BarChart3 } from 'lucide-react'
 import { Card, CardHeader, Avatar, Empty } from '@/components/ui'
+import { TodaySchedule } from './Schedule'
 import { StatusBadge, UrgencyBadge } from '@/components/StatusBadge'
 import { useTable } from '@/lib/store'
 import { useAuth } from '@/lib/auth'
@@ -104,6 +105,8 @@ export function Overview() {
         />
         <Stat icon={<Inbox className="w-4 h-4" />} label="New inquiries" value={String(s.newInq.length)} sub={s.emergencies ? `${s.emergencies} emergency` : 'From arctiv.ca'} to="/inquiries" />
       </div>
+
+      <TodaySchedule />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {/* Revenue chart */}
