@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, Bell, Check, Compass, Inbox, LayoutDashboard, Plus, Receipt, Settings, UserRound, Users, X, type LucideIcon,
+  ArrowLeft, ArrowRight, BadgeCheck, Bell, Check, Compass, Inbox, LayoutDashboard, Plus, Receipt, Settings, Timer, UserRound, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { useAuth } from '@/lib/auth'
@@ -28,11 +28,12 @@ export const TOUR_STEPS: TourStep[] = [
   { target: 'nav-overview', sidebar: true, icon: LayoutDashboard, title: 'Overview', body: 'Your daily snapshot: money owed, overdue invoices, documents waiting for a signature and the latest activity on every job.' },
   { target: 'nav-inquiries', sidebar: true, icon: Inbox, title: 'Inquiries', body: 'Requests sent from the contact form on arctiv.ca land here, and you get an email alert. Emergencies are flagged so you can call back right away.' },
   { target: 'sec-clients', sidebar: true, icon: Users, title: 'Clients & jobs', body: 'Save each client once (homeowner, condo, landlord, tenant, business and more) and create a project for each job with its address, insurer, claim number and adjuster.' },
+  { target: 'sec-field', sidebar: true, icon: Timer, title: 'Field', body: 'The crew clocks in and out on the job, every dehumidifier and air mover is tracked by asset tag, and the price book holds your rates so estimates build themselves from room measurements.' },
   { target: 'sec-billing', sidebar: true, icon: Receipt, title: 'Billing', body: 'Send an estimate for approval, turn it into an invoice with a Pay Now button, and track every payment. Reminders go out automatically before and after the due date.' },
   { target: 'sec-documents', sidebar: true, icon: BadgeCheck, title: 'Signed documents', body: 'Get a Work Authorization signed before work starts, and a Certificate of Satisfaction and Direction of Payment when the job is done. Clients sign online from any phone.' },
   { target: 'create', place: 'bottom', icon: Plus, title: 'Create anything', body: 'The fastest way to start: a new invoice, estimate, work authorization, certificate, client or project, from any page.' },
   { target: 'notifications', place: 'bottom', icon: Bell, title: 'Notifications', body: 'See the moment a client opens a document, signs it, approves an estimate or pays an invoice. New website inquiries show up here too.' },
-  { target: 'sec-system', sidebar: true, icon: Settings, title: 'Settings', body: 'Company details, logo, tax and payment terms, e-Transfer and card payments, email, reminders and your team. The Website link opens arctiv.ca.' },
+  { target: 'sec-system', sidebar: true, icon: Settings, title: 'Reports & settings', body: 'Reports show money owed, profit by type of work and where your jobs come from. Settings hold company details, payments, email, automations, your team and the phone line. The Website link opens arctiv.ca.' },
   { target: 'user-card', sidebar: true, place: 'right', icon: UserRound, title: 'Your account', body: 'Your name and role. Use this button to sign out when you are done, especially on a shared computer.' },
   { target: 'tour-button', place: 'bottom', icon: Check, title: 'You’re all set', body: 'You can replay this tour any time from this button. Start by creating a client, or open the Create menu.' },
 ]

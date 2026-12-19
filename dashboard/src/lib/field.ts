@@ -1,4 +1,4 @@
-import type { Company, DryingLog, Expense, ExpenseCategory, Invoice, MoistureReading, Visit, VisitStatus, VisitType } from './types'
+import type { Company, Crew, DryingLog, Expense, ExpenseCategory, Invoice, MoistureReading, TimeEntry, Visit, VisitStatus, VisitType } from './types'
 import { preTax } from './billing'
 
 export const VISIT_TYPES: { value: VisitType; label: string; tone: string; dot: string }[] = [
@@ -78,19 +78,38 @@ export interface Costing {
   byCategory: { category: ExpenseCategory; amount: number }[]
   crewHours: number
   crewLabour: number
+  labourSource: 'schedule' | 'time_clock'
   profit: number
   margin: number | null
 }
 
 /** Revenue (billed before HST) against costs (expenses before HST + crew time from the schedule). */
-export function projectCosting(projectId: string, invoices: Invoice[], expenses: Expense[], visits: Visit[], company?: Pick<Company, 'labour_cost_rate'> | null): Costing {
+/** Paid hours on a time entry (an open entry counts up to now), less breaks. */
+export const entryHours = (t: Pick<TimeEntry, 'clock_in' | 'clock_out' | 'break_min'>) => {
+  const s = new Date(t.clock_in).getTime()
+  const e = t.clock_out ? new Date(t.clock_out).getTime() : Date.now()
+  return Math.max(0, Math.round(((e - s) / 3600000 - Number(t.break_min || 0) / 60) * 100) / 100)
+}
+
+export function projectCosting(projectId: string, invoices: Invoice[], expenses: Expense[], visits: Visit[], company?: Pick<Company, 'labour_cost_rate'> | null, time?: { entries: TimeEntry[]; crew: Crew[] }): Costing {
   const revenue = r2(invoices.filter((i) => i.project_id === projectId && i.kind === 'invoice' && !['void', 'draft'].includes(i.status)).reduce((a, i) => a + preTax(i), 0))
   const ex = expenses.filter((e) => e.project_id === projectId)
   const cats = new Map<ExpenseCategory, number>()
   for (const e of ex) cats.set(e.category, (cats.get(e.category) ?? 0) + Number(e.amount || 0))
-  const crewHours = visits.filter((v) => v.project_id === projectId && v.status === 'done').reduce((a, v) => a + visitHours(v) * Math.max(v.crew_ids?.length ?? 0, 1), 0)
   const rate = Number(company?.labour_cost_rate) || 0
-  const crewLabour = r2(crewHours * rate)
+  const clocked = (time?.entries ?? []).filter((t) => t.project_id === projectId)
+  let crewHours: number
+  let crewLabour: number
+  let source: Costing['labourSource'] = 'schedule'
+  if (clocked.length) {
+    // Real clocked hours beat scheduled hours; each worker's own cost rate when set.
+    source = 'time_clock'
+    crewHours = r2(clocked.reduce((a, t) => a + entryHours(t), 0))
+    crewLabour = r2(clocked.reduce((a, t) => a + entryHours(t) * (Number(time!.crew.find((c) => c.id === t.crew_id)?.hourly_cost) || rate), 0))
+  } else {
+    crewHours = visits.filter((v) => v.project_id === projectId && v.status === 'done').reduce((a, v) => a + visitHours(v) * Math.max(v.crew_ids?.length ?? 0, 1), 0)
+    crewLabour = r2(crewHours * rate)
+  }
   const costs = r2(ex.reduce((a, e) => a + Number(e.amount || 0), 0) + crewLabour)
   const profit = r2(revenue - costs)
   return {
@@ -99,6 +118,7 @@ export function projectCosting(projectId: string, invoices: Invoice[], expenses:
     byCategory: [...cats.entries()].map(([category, amount]) => ({ category, amount: r2(amount) })).sort((a, b) => b.amount - a.amount),
     crewHours,
     crewLabour,
+    labourSource: source,
     profit,
     margin: revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : null,
   }

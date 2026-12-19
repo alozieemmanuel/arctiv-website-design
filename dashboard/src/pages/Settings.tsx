@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, AlertTriangle, UserPlus, ShieldCheck, Check } from 'lucide-react'
+import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, Zap, AlertTriangle, UserPlus, ShieldCheck, Check } from 'lucide-react'
 import { AmountInput, Avatar, Badge, Button, Card, ComboInput, Field, Input, Modal, PageHeader, PhoneInput, Select, Switch, Textarea, formatPostal } from '@/components/ui'
 import { Confirm } from '@/components/dialogs'
 import { ROLES, RANK, canManage, grantableRoles, isAdminRole, roleLabel, type Role } from '@/lib/roles'
@@ -11,6 +11,8 @@ import { isDemo } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth'
 import type { Company, Staff } from '@/lib/types'
 import { cn } from '@/lib/cn'
+import { AutomationSettings } from '@/components/AutomationSettings'
+import { PhoneIntegration } from '@/components/PhoneIntegration'
 import { GTA_CITIES, PROVINCES, ago } from '@/lib/format'
 
 const TABS = [
@@ -18,6 +20,7 @@ const TABS = [
   { id: 'billing', label: 'Billing & payments', icon: CreditCard },
   { id: 'documents', label: 'Documents', icon: FileSignature },
   { id: 'email', label: 'Email & reminders', icon: Mail },
+  { id: 'automations', label: 'Automations', icon: Zap },
   { id: 'team', label: 'Team', icon: Users },
   { id: 'integrations', label: 'Integrations', icon: Plug },
 ] as const
@@ -182,8 +185,9 @@ export function Settings() {
               </div>
             </Card>
           )}
+          {tab === 'automations' && <AutomationSettings f={f} setF={setF} />}
           {tab === 'team' && <Team />}
-          {tab === 'integrations' && <Integrations />}
+          {tab === 'integrations' && <><Integrations /><PhoneIntegration /></>}
         </div>
       </div>
     </>

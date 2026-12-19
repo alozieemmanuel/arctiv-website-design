@@ -6,6 +6,7 @@ import { Avatar, Badge, Button, Card, CardHeader, Empty, KV, PageHeader, SearchI
 import { StatusBadge } from '@/components/StatusBadge'
 import { ClientDialog, Confirm, ProjectDialog } from '@/components/dialogs'
 import { ClientPortalCard } from '@/components/ClientPortal'
+import { CallLogCard } from './Calls'
 import { invalidate, useRow, useTable } from '@/lib/store'
 import { db } from '@/lib/db'
 import { CLIENT_TYPES, DOC_LABEL, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
@@ -129,6 +130,7 @@ export function ClientDetail() {
             {c.notes && <p className="text-xs text-ink-500 mt-2 whitespace-pre-line bg-ink-50 rounded-lg p-2.5">{c.notes}</p>}
           </Card>
           <ClientPortalCard client={c} />
+          <CallLogCard clientId={c.id} phone={c.phone} />
         </div>
         <div className="lg:col-span-2 space-y-4">
           <Card>

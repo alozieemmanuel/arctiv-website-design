@@ -34,7 +34,7 @@ export function invalidate(...tables: TableName[]) {
 }
 
 function subscribeRealtime(t: TableName) {
-  if (!supabase || channels.has(t) || !['inquiries', 'invoices', 'payments', 'documents', 'activity'].includes(t)) return
+  if (!supabase || channels.has(t) || !['inquiries', 'invoices', 'payments', 'documents', 'activity', 'calls', 'text_messages', 'time_entries'].includes(t)) return
   channels.add(t)
   supabase
     .channel(`rt-${t}`)

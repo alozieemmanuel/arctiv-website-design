@@ -338,8 +338,10 @@ export function ProjectCosts({ project }: { project: Project }) {
   const { data: invoices } = useTable('invoices')
   const { data: expenses } = useTable('expenses')
   const { data: visits } = useTable('visits')
+  const { data: entries } = useTable('time_entries')
+  const { data: crew } = useTable('crew')
   const [edit, setEdit] = useState<Partial<import('@/lib/types').Expense> | null>(null)
-  const c = projectCosting(project.id, invoices, expenses, visits, company)
+  const c = projectCosting(project.id, invoices, expenses, visits, company, { entries, crew })
   const list = expenses.filter((e) => e.project_id === project.id).sort((a, b) => b.spent_on.localeCompare(a.spent_on))
   const estimate = invoices.filter((i) => i.project_id === project.id && i.kind === 'estimate' && ['accepted', 'converted'].includes(i.status)).reduce((a, i) => a + i.total, 0)
   return (
@@ -367,8 +369,8 @@ export function ProjectCosts({ project }: { project: Project }) {
           )}
           {!c.byCategory.length && !c.crewLabour && <p className="text-xs text-ink-400">No costs recorded yet.</p>}
           <div className="text-2xs text-ink-500 mt-3 space-y-1">
-            {c.crewHours > 0 && !c.crewLabour && <p>{c.crewHours} crew hours on completed visits. Set an hourly labour cost in Settings → Billing to include them.</p>}
-            {c.crewLabour > 0 && <p>Crew time = hours on completed visits × {money(company?.labour_cost_rate ?? 0)}/h (Settings).</p>}
+            {c.crewHours > 0 && !c.crewLabour && <p>{c.crewHours} crew hours {c.labourSource === 'time_clock' ? 'clocked' : 'on completed visits'}. Set an hourly labour cost in Settings → Billing to include them.</p>}
+            {c.crewLabour > 0 && (c.labourSource === 'time_clock' ? <p>Crew time = hours clocked on this job × each worker's cost rate (Time clock), or {money(company?.labour_cost_rate ?? 0)}/h when none is set.</p> : <p>Crew time = hours on completed visits × {money(company?.labour_cost_rate ?? 0)}/h (Settings). Once the crew clocks in on this job, real hours are used instead.</p>)}
             {estimate > 0 && <p>Approved estimates: {money(estimate)} incl. HST.</p>}
             <p>Costs and revenue are before HST.</p>
           </div>

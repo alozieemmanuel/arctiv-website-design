@@ -12,10 +12,12 @@ import { UNITS, addDays, money, today } from '@/lib/format'
 import type { BillingStage, Client, Invoice, LineItem, ScheduleStage } from '@/lib/types'
 import { STAGE_LABEL, payerFor, payerLabel, policySchedule, preTax, requiredDepositPct, scheduleTotal } from '@/lib/billing'
 import { cn } from '@/lib/cn'
+import { DRAFT_KEY } from '@/lib/measure'
 
 type Draft = Omit<Invoice, 'id' | 'created_at' | 'public_token'> & { id?: string }
 
-const PRESETS: { description: string; unit?: string; rate: number }[] = [
+type Preset = { description: string; unit?: string; rate: number; details?: string }
+const PRESETS: Preset[] = [
   { description: 'Emergency response & site assessment', rate: 495 },
   { description: 'Water extraction', unit: 'hrs', rate: 145 },
   { description: 'Structural drying — equipment', unit: 'days', rate: 85 },
@@ -36,6 +38,10 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
   const { data: clients, loading: loadingClients } = useTable('clients')
   const { data: projects, loading: loadingProjects } = useTable('projects')
   const { data: invoices, loading: loadingInvoices } = useTable('invoices')
+  const { data: priceItems } = useTable('price_items')
+  // The company price book when it has prices, otherwise a few common services
+  const book = priceItems.filter((p) => p.active && Number(p.rate) > 0).sort((a, b) => a.name.localeCompare(b.name))
+  const presets: Preset[] = book.length ? book.map((p) => ({ description: p.name, unit: p.unit, rate: Number(p.rate), details: p.description ?? undefined })) : PRESETS
   const existing = id ? invoices.find((i) => i.id === id) : undefined
   const fromEstimate = params.get('from') ? invoices.find((i) => i.id === params.get('from')) : undefined
   const kind: 'invoice' | 'estimate' = existing?.kind ?? routeKind ?? 'invoice'
@@ -73,7 +79,7 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
       issue_date: today(),
       due_date: addDays(isEst ? 30 : company.default_terms_days),
       po_number: project?.po_number ?? null,
-      items: fromEstimate ? fromEstimate.items.map((i) => ({ ...i, id: uid() })) : [blankItem()],
+      items: fromEstimate ? fromEstimate.items.map((i) => ({ ...i, id: uid() })) : planDraft() ?? [blankItem()],
       discount_type: fromEstimate?.discount_type ?? 'amount',
       discount_value: fromEstimate?.discount_value ?? 0,
       tax_rate: fromEstimate?.tax_rate ?? company.default_tax_rate,
@@ -280,7 +286,7 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
               <h3 className="text-sm font-semibold">Line items</h3>
               <div className="flex items-center gap-1">
               <Button size="xs" variant="ghost" icon={<ClipboardPaste className="w-3 h-3" />} onClick={() => setPasting(true)}>Paste lines</Button>
-              <PresetMenu onPick={(p) => set('items', [...f.items.filter((i) => i.description || i.rate), { ...blankItem(), description: p.description, unit: p.unit ?? '', rate: p.rate }])} />
+              <PresetMenu presets={presets} onPick={(p) => set('items', [...f.items.filter((i) => i.description || i.rate), { ...blankItem(), description: p.description, details: p.details ?? '', unit: p.unit ?? '', rate: p.rate }])} />
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -302,9 +308,9 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
                     <tr key={it.id} className="group align-top">
                       <td className="pl-3 pt-3.5 text-ink-300"><GripVertical className="w-3.5 h-3.5" /></td>
                       <td className="px-2 py-2">
-                        <ComboInput listId="item-presets" options={PRESETS.map((p) => p.description)} value={it.description} onChange={(e) => {
+                        <ComboInput listId="item-presets" options={presets.map((p) => p.description)} value={it.description} onChange={(e) => {
                           const v = e.target.value
-                          const preset = PRESETS.find((p) => p.description === v)
+                          const preset = presets.find((p) => p.description === v)
                           setItem(idx, preset && !Number(it.rate) ? { description: v, unit: preset.unit ?? '', rate: preset.rate } : { description: v })
                         }} placeholder="Type or pick a service" className={cn('font-medium', showErr && idx === 0 && !f.items.some((i) => i.description.trim()) && 'border-red-300 bg-red-50/30')} />
                         {(expanded[it.id] || it.details) && <Textarea rows={2} value={it.details ?? ''} onChange={(e) => setItem(idx, { details: e.target.value })} placeholder="Additional details (shown under the item)" className="mt-1.5 text-xs" />}
@@ -468,7 +474,18 @@ function Row({ label, value, bold, muted, accent }: { label: string; value: stri
   )
 }
 
-function PresetMenu({ onPick }: { onPick: (p: (typeof PRESETS)[number]) => void }) {
+/** Line items handed over by "Estimate from measurements" on a project's floor plan */
+function planDraft(): LineItem[] | null {
+  if (!new URLSearchParams(location.search).has('draft')) return null
+  try {
+    const items = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') as LineItem[] | null
+    return Array.isArray(items) && items.length ? items : null
+  } catch {
+    return null
+  }
+}
+
+function PresetMenu({ presets, onPick }: { presets: Preset[]; onPick: (p: Preset) => void }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="relative">
@@ -476,8 +493,8 @@ function PresetMenu({ onPick }: { onPick: (p: (typeof PRESETS)[number]) => void 
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-1 z-40 w-72 bg-white rounded-xl shadow-pop border border-ink-150 p-1 animate-scale-in">
-            {PRESETS.map((p) => (
+          <div className="absolute right-0 mt-1 z-40 w-80 max-h-80 overflow-auto bg-white rounded-xl shadow-pop border border-ink-150 p-1 animate-scale-in">
+            {presets.map((p) => (
               <button key={p.description} onClick={() => { onPick(p); setOpen(false) }} className="w-full flex items-center justify-between gap-2 px-2.5 h-8 rounded-lg text-sm hover:bg-ink-50 text-left">
                 <span className="truncate text-ink-700">{p.description}</span>
                 <span className="text-xs text-ink-400 num shrink-0">{money(p.rate)}{p.unit ? `/${p.unit}` : ''}</span>
