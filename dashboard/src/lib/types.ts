@@ -73,6 +73,8 @@ export interface Project {
   payer_type?: PayerType | null
   /** Xactimate estimate / XactAnalysis assignment this job relates to */
   xactimate_ref?: string | null
+  referral_source?: string | null
+  referred_by?: string | null
   created_at: string
 }
 
@@ -319,6 +321,10 @@ export interface Company {
   temp_unit: 'C' | 'F'
   /** Internal hourly cost of a crew member, for job costing (0 = not used) */
   labour_cost_rate: number
+  automations?: AutomationSettings
+  google_review_url?: string | null
+  quo_phone_number?: string | null
+  quo_connected_at?: string | null
 }
 
 export type PublicCompany = Pick<Company, 'company_name' | 'legal_name' | 'tagline' | 'email' | 'phone' | 'website' | 'address_line' | 'city' | 'province' | 'postal_code' | 'hst_number' | 'logo_url' | 'card_payments_enabled' | 'etransfer_enabled' | 'etransfer_email' | 'etransfer_instructions' | 'cheque_enabled' | 'cheque_payable_to' | 'consumer_notice' | 'emergency_notice'>
@@ -334,6 +340,7 @@ export interface Crew {
   email?: string | null
   staff_id?: string | null
   color?: string | null
+  hourly_cost?: number | null
   active: boolean
   created_at: string
 }
@@ -434,6 +441,15 @@ export interface Tables {
   drying_logs: DryingLog
   expenses: Expense
   client_updates: ClientUpdate
+  price_items: PriceItem
+  rooms: Room
+  plan_files: PlanFile
+  time_entries: TimeEntry
+  equipment: Equipment
+  equipment_moves: EquipmentMove
+  automation_log: AutomationLog
+  calls: Call
+  text_messages: TextMessage
 }
 export type TableName = keyof Tables
 
@@ -464,4 +480,155 @@ export interface PortalData {
   company: PublicCompany
   client: { name: string; contact_name?: string | null; type: ClientType }
   projects: PortalProject[]
+}
+
+/* ── Price book & measurements ─────────────────────────────────── */
+export type PriceBasis = 'manual' | 'floor_sf' | 'wall_sf' | 'ceiling_sf' | 'perimeter_lf' | 'flood_cut_sf' | 'room' | 'days'
+export interface PriceItem {
+  id: string
+  category: string
+  name: string
+  description?: string | null
+  unit: string
+  rate: number
+  basis: PriceBasis
+  waste_pct: number
+  taxable: boolean
+  active: boolean
+  source: 'manual' | 'history' | 'starter'
+  times_used: number
+  last_used?: string | null
+  notes?: string | null
+  created_at: string
+}
+
+export interface Room {
+  id: string
+  project_id: string
+  name: string
+  level: string
+  length_ft: number
+  width_ft: number
+  height_ft: number
+  /** For irregular rooms; otherwise length x width */
+  area_sf?: number | null
+  openings_sf: number
+  doors: number
+  windows: number
+  /** Height of the flood cut (drywall removed from the floor up), 0 when none */
+  flood_cut_ft: number
+  affected: boolean
+  x_ft: number
+  y_ft: number
+  source: 'manual' | 'scan'
+  notes?: string | null
+  created_at: string
+}
+
+export interface PlanFile {
+  id: string
+  project_id: string
+  path: string
+  name: string
+  source?: string | null
+  created_at: string
+}
+
+/* ── Time clock & equipment ────────────────────────────────────── */
+export interface TimeEntry {
+  id: string
+  crew_id: string
+  project_id?: string | null
+  clock_in: string
+  clock_out?: string | null
+  break_min: number
+  notes?: string | null
+  in_lat?: number | null
+  in_lng?: number | null
+  out_lat?: number | null
+  out_lng?: number | null
+  created_at: string
+}
+
+export type EquipmentKind = 'dehumidifier' | 'air_mover' | 'air_scrubber' | 'heater' | 'moisture_meter' | 'generator' | 'other'
+export interface Equipment {
+  id: string
+  name: string
+  kind: EquipmentKind
+  asset_tag?: string | null
+  serial?: string | null
+  status: 'available' | 'on_job' | 'maintenance' | 'retired'
+  daily_rate: number
+  project_id?: string | null
+  placed_at?: string | null
+  notes?: string | null
+  created_at: string
+}
+export interface EquipmentMove {
+  id: string
+  equipment_id: string
+  project_id: string
+  placed_at: string
+  removed_at?: string | null
+  created_at: string
+}
+
+/* ── Automations ───────────────────────────────────────────────── */
+export interface AutomationSettings {
+  since?: string
+  welcome?: { on: boolean; since?: string }
+  status?: { on: boolean; since?: string }
+  review?: { on: boolean; days?: number; since?: string }
+  estimate48?: { on: boolean; since?: string }
+  digest?: { on: boolean; since?: string }
+  [k: string]: unknown
+}
+export interface AutomationLog {
+  id: string
+  automation: string
+  key: string
+  entity_type?: string | null
+  entity_id?: string | null
+  status: 'sent' | 'skipped' | 'failed'
+  detail?: string | null
+  created_at: string
+}
+
+/* ── Phone (Quo) ───────────────────────────────────────────────── */
+export interface Call {
+  id: string
+  quo_id?: string | null
+  direction: 'incoming' | 'outgoing'
+  status: string
+  external_number?: string | null
+  quo_number?: string | null
+  client_id?: string | null
+  project_id?: string | null
+  inquiry_id?: string | null
+  started_at: string
+  answered_at?: string | null
+  completed_at?: string | null
+  duration_sec?: number | null
+  recording_url?: string | null
+  voicemail_url?: string | null
+  voicemail_transcript?: string | null
+  transcript?: { identifier?: string | null; userId?: string | null; content: string; start: number; end: number }[] | null
+  summary?: string[] | null
+  next_steps?: string[] | null
+  quo_link?: string | null
+  notes?: string | null
+  created_at: string
+}
+export interface TextMessage {
+  id: string
+  quo_id?: string | null
+  direction: 'incoming' | 'outgoing'
+  status?: string | null
+  external_number?: string | null
+  quo_number?: string | null
+  body: string
+  client_id?: string | null
+  project_id?: string | null
+  sent_by?: string | null
+  created_at: string
 }

@@ -366,7 +366,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
           key={it.value}
           onClick={() => onChange(it.value)}
           className={cn(
-            'h-7 px-2.5 rounded-md text-xs font-medium transition flex items-center gap-1.5',
+            'h-7 px-2.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 whitespace-nowrap',
             value === it.value ? 'bg-white text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-800',
           )}
         >

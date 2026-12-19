@@ -10,6 +10,10 @@ import { db } from '@/lib/db'
 import { DOC_LABEL, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
 import { ProgressBilling } from '@/components/ProgressBilling'
 import { ProjectCosts, ProjectDrying, ProjectPhotos, ProjectSchedule } from './ProjectField'
+import { ProjectPlan } from './ProjectPlan'
+import { JobFileCheck } from '@/components/JobFileCheck'
+import { ProjectEquipmentCard } from './Equipment'
+import { CallLogCard } from './Calls'
 import { ClientUpdatesCard } from '@/components/ClientPortal'
 import { jobTypeLabel, payerFor, payerLabel } from '@/lib/billing'
 
@@ -71,7 +75,7 @@ export function Projects() {
   )
 }
 
-type ProjectTab = 'overview' | 'schedule' | 'photos' | 'drying' | 'costs'
+type ProjectTab = 'overview' | 'schedule' | 'photos' | 'plan' | 'drying' | 'costs'
 
 export function ProjectDetail() {
   const { id } = useParams()
@@ -83,6 +87,7 @@ export function ProjectDetail() {
   const { data: photosAll } = useTable('job_photos')
   const { data: logsAll } = useTable('drying_logs')
   const { data: expensesAll } = useTable('expenses')
+  const { data: roomsAll } = useTable('rooms')
   const { row: p, loading } = useRow('projects', id)
   const { data: clients } = useTable('clients')
   const { data: invoices } = useTable('invoices')
@@ -122,12 +127,14 @@ export function ProjectDetail() {
           { value: 'overview', label: 'Overview' },
           { value: 'schedule', label: 'Schedule', count: visitsAll.filter((v) => v.project_id === p.id).length },
           { value: 'photos', label: 'Photos', count: photosAll.filter((x) => x.project_id === p.id).length },
+          { value: 'plan', label: 'Floor plan', count: roomsAll.filter((r) => r.project_id === p.id).length },
           { value: 'drying', label: 'Drying', count: new Set(logsAll.filter((l) => l.project_id === p.id).map((l) => l.log_date)).size },
           { value: 'costs', label: 'Costs', count: expensesAll.filter((e) => e.project_id === p.id).length },
         ]} />
       </div>
       {tab === 'schedule' && <ProjectSchedule project={p} />}
       {tab === 'photos' && <ProjectPhotos project={p} />}
+      {tab === 'plan' && <ProjectPlan project={p} />}
       {tab === 'drying' && <ProjectDrying project={p} />}
       {tab === 'costs' && <ProjectCosts project={p} />}
       {tab === 'overview' && <>
@@ -141,6 +148,8 @@ export function ProjectDetail() {
           <Step done={billed > 0 && paid >= billed} icon={<Receipt className="w-4 h-4" />} title="Invoice & payment" sub={billed ? `${money(paid)} of ${money(billed)} paid` : 'Bill the client or insurer'} onClick={() => nav(`/invoices/new?${q}`)} />
         </div>
       </Card>
+
+      <JobFileCheck project={p} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="space-y-4">
@@ -157,6 +166,7 @@ export function ProjectDetail() {
             <KV label="Type of work">{jobTypeLabel(p.job_type)}</KV>
             <KV label="Who pays">{payerLabel(payerFor(p, c))}{p.payer_type ? '' : ' (auto)'}</KV>
             <KV label="Xactimate file">{p.xactimate_ref}</KV>
+            <KV label="Referral source">{[p.referral_source, p.referred_by].filter(Boolean).join(' · ')}</KV>
           </Card>
           <Card className="p-4">
             <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-copper-500" />Insurance claim</h3>
@@ -177,6 +187,8 @@ export function ProjectDetail() {
           </div>
           {estimates.map((e) => <ProgressBilling key={e.id} estimate={e} invoices={invoices} compact />)}
           <ClientUpdatesCard project={p} />
+          <ProjectEquipmentCard project={p} />
+          <CallLogCard projectId={p.id} phone={c?.phone} />
           <Card>
             <CardHeader title="Invoices & estimates" action={<div className="flex gap-1.5"><Button size="xs" onClick={() => nav(`/estimates/new?${q}`)}>New estimate</Button><Button size="xs" variant="primary" onClick={() => nav(`/invoices/new?${q}`)}>New invoice</Button></div>} />
             {inv.length === 0 ? <p className="px-4 pb-4 text-xs text-ink-400">Nothing yet.</p> : (

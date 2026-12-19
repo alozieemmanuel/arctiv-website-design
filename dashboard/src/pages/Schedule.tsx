@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, Navigation, Pencil, Phone, Plus, Trash2, Users, CheckCircle2, PlayCircle, Droplets, Camera } from 'lucide-react'
-import { Button, Card, Empty, Field, IconButton, Input, Modal, PageHeader, PhoneInput, Select, Tabs, Textarea } from '@/components/ui'
+import { AmountInput, Button, Card, Empty, Field, IconButton, Input, Modal, PageHeader, PhoneInput, Select, Tabs, Textarea } from '@/components/ui'
 import { Confirm } from '@/components/dialogs'
 import { db, logActivity } from '@/lib/db'
 import { invalidate, useTable } from '@/lib/store'
@@ -356,7 +356,7 @@ export function CrewDialog({ open, onClose }: { open: boolean; onClose: () => vo
     if (!f?.name?.trim()) return toast.error('Name is required')
     setBusy(true)
     try {
-      const row = { name: f.name.trim(), trade: f.trade || null, phone: f.phone || null, email: f.email || null, color: f.color || CREW_COLORS[crew.length % CREW_COLORS.length], active: f.active ?? true }
+      const row = { name: f.name.trim(), trade: f.trade || null, phone: f.phone || null, email: f.email || null, color: f.color || CREW_COLORS[crew.length % CREW_COLORS.length], hourly_cost: f.hourly_cost ?? null, active: f.active ?? true }
       if (f.id) await db.update('crew', f.id, row)
       else await db.insert('crew', row)
       invalidate('crew')
@@ -378,6 +378,7 @@ export function CrewDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <Field label="Role / trade" className="col-span-2 sm:col-span-1"><Input value={f.trade ?? ''} onChange={(e) => setF({ ...f, trade: e.target.value })} placeholder="e.g. Lead technician" /></Field>
           <Field label="Phone"><PhoneInput value={f.phone ?? ''} onValue={(v) => setF({ ...f, phone: v })} /></Field>
           <Field label="Email"><Input type="email" value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+          <Field label="Hourly cost to the company" hint="Wage plus burden. Used for job costing from the time clock; blank uses the company rate" className="col-span-2"><AmountInput value={f.hourly_cost ?? null} onValue={(v) => setF({ ...f, hourly_cost: v })} placeholder="38.00" /></Field>
           <div className="col-span-2">
             <p className="label">Colour on the schedule</p>
             <div className="flex gap-2">{CREW_COLORS.map((c) => <button key={c} type="button" aria-label={c} onClick={() => setF({ ...f, color: c })} className={cn('w-7 h-7 rounded-full ring-offset-2', f.color === c && 'ring-2 ring-ink-800')} style={{ background: c }} />)}</div>

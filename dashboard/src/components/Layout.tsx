@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Inbox, Users, HardHat, FileText, Receipt, CreditCard, ClipboardSignature, BadgeCheck, Settings,
-  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, CalendarDays, Banknote, type LucideIcon,
+  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, CalendarDays, Banknote, BookOpen, Timer, Fan, BarChart3, Phone, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { roleLabel } from '@/lib/roles'
@@ -14,6 +14,7 @@ import { isDemo } from '@/lib/supabase'
 import { resetDemo } from '@/lib/demo'
 import { ago } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { IncomingCallWatcher } from '@/pages/Calls'
 
 export function Layout() {
   return (
@@ -44,6 +45,7 @@ function Shell() {
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1440px] w-full mx-auto animate-fade-in" key={loc.pathname.split('/')[1]}>
           <Outlet />
         </main>
+        <IncomingCallWatcher />
       </div>
     </div>
   )
@@ -54,6 +56,10 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const { data: docs } = useTable('documents')
   const newCount = inquiries.filter((i) => i.status === 'new').length
   const awaiting = docs.filter((d) => ['sent', 'viewed'].includes(d.status)).length
+  const { data: calls } = useTable('calls')
+  const { data: entries } = useTable('time_entries')
+  const missedCalls = calls.filter((c) => c.direction === 'incoming' && ['missed', 'unanswered', 'no-answer', 'abandoned'].includes(c.status) && !c.notes && Date.now() - new Date(c.started_at).getTime() < 2 * 86400000).length
+  const onClock = entries.filter((t) => !t.clock_out).length
 
   const sections: { title?: string; tour?: string; items: { to: string; label: string; icon: typeof Inbox; count?: number; end?: boolean; external?: boolean; tour?: string }[] }[] = [
     { items: [
@@ -64,6 +70,12 @@ function Sidebar({ onClose }: { onClose: () => void }) {
       { to: '/clients', label: 'Clients', icon: Users },
       { to: '/projects', label: 'Projects', icon: HardHat },
       { to: '/schedule', label: 'Schedule', icon: CalendarDays },
+      { to: '/calls', label: 'Calls & texts', icon: Phone, count: missedCalls || undefined },
+    ] },
+    { title: 'Field', tour: 'sec-field', items: [
+      { to: '/time-clock', label: 'Time clock', icon: Timer, count: onClock || undefined },
+      { to: '/equipment', label: 'Equipment', icon: Fan },
+      { to: '/price-book', label: 'Price book', icon: BookOpen },
     ] },
     { title: 'Billing', tour: 'sec-billing', items: [
       { to: '/estimates', label: 'Estimates', icon: FileText },
@@ -76,6 +88,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
       { to: '/certificates', label: 'Certificates', icon: BadgeCheck },
     ] },
     { title: 'System', tour: 'sec-system', items: [
+      { to: '/reports', label: 'Reports', icon: BarChart3 },
       { to: '/settings', label: 'Settings', icon: Settings },
       { to: 'https://arctiv.ca', label: 'Website', icon: Globe, external: true },
     ] },

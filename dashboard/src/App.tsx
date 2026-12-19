@@ -23,6 +23,11 @@ import { Welcome } from '@/pages/Welcome'
 import { Schedule } from '@/pages/Schedule'
 import { Expenses } from '@/pages/Expenses'
 import { DryingReport } from '@/pages/ProjectField'
+import { PriceBook } from '@/pages/PriceBook'
+import { TimeClock } from '@/pages/TimeClock'
+import { EquipmentPage } from '@/pages/Equipment'
+import { Reports } from '@/pages/Reports'
+import { Calls } from '@/pages/Calls'
 
 function Protected() {
   const { ready, session, staff, signOut } = useAuth()
@@ -65,6 +70,11 @@ export default function App() {
             <Route path="projects/:id/drying-report" element={<DryingReport />} />
             <Route path="schedule" element={<Schedule />} />
             <Route path="expenses" element={<Expenses />} />
+            <Route path="price-book" element={<PriceBook />} />
+            <Route path="time-clock" element={<TimeClock />} />
+            <Route path="equipment" element={<EquipmentPage />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="calls" element={<Calls />} />
             <Route path="invoices" element={<InvoiceList kind="invoice" key="inv" />} />
             <Route path="invoices/new" element={<InvoiceEditor kind="invoice" key="new-inv" />} />
             <Route path="invoices/:id" element={<InvoiceView />} />

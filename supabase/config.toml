@@ -27,3 +27,12 @@ verify_jwt = true
 
 [functions.portal-files]
 verify_jwt = false
+
+[functions.phone]
+verify_jwt = true
+
+[functions.quo-webhook]
+verify_jwt = false
+
+[functions.run-automations]
+verify_jwt = false

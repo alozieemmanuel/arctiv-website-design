@@ -6,7 +6,7 @@ import { clientRoles } from './propertyTypes'
 import type { Company, Doc, Invoice, LineItem, Payment, PortalData, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
-const KEY = 'arctiv-hub-demo-v4'
+const KEY = 'arctiv-hub-demo-v5'
 type DB = { [K in TableName]: Tables[K][] }
 
 const iso = (daysAgo: number, hour = 10) => {
@@ -68,6 +68,10 @@ const company: Company = {
   reminder_days_after: [1, 7, 14],
   temp_unit: 'F',
   labour_cost_rate: 45,
+  automations: { since: new Date(Date.now() - 30 * 86400000).toISOString(), welcome: { on: true }, status: { on: true }, review: { on: true, days: 3 }, estimate48: { on: true }, digest: { on: true } },
+  google_review_url: 'https://g.page/r/arctiv-demo/review',
+  quo_phone_number: '+14374762407',
+  quo_connected_at: new Date(Date.now() - 20 * 86400000).toISOString(),
   email_signature: 'The Arctiv Team\n+1 (437) 476 2407 · contact@arctiv.ca · arctiv.ca',
 }
 
@@ -90,11 +94,11 @@ function seed(): DB {
   clients[3].portal_sent_at = iso(19); clients[3].portal_viewed_at = iso(0, 8)
   clients[4].portal_sent_at = iso(12)
   const projects: Tables['projects'][] = [
-    { id: 'p1', job_number: 'AR-26-101', name: 'Unit 1704 & 1604 water escape', client_id: 'c1', status: 'completed', service_type: 'Water Damage', loss_address: '88 Harbour St, Units 1704 & 1604, Toronto', loss_type: 'Water damage', date_of_loss: day(160), start_date: day(160), completion_date: day(110), claim_number: 'CLM-88-44120', insurer: 'Intact Insurance', adjuster_name: 'Mark Chen', adjuster_email: 'mchen@example.com', deductible: 25000, po_number: 'PO-2417-0912', contract_value: 48600, job_type: 'repairs', xactimate_ref: 'TSCC2417-1704', created_at: iso(160) },
-    { id: 'p2', job_number: 'AR-26-102', name: 'Basement flood & rebuild', client_id: 'c2', status: 'active', service_type: 'Reconstruction', loss_address: '14 Maple Grove Dr, Mississauga', loss_type: 'Water damage', date_of_loss: day(45), start_date: day(44), claim_number: 'AV-2026-77812', insurer: 'Aviva Canada', adjuster_name: 'Julie Park', deductible: 1000, contract_value: 38250, job_type: 'repairs', xactimate_ref: 'MENSAH-AV77812', created_at: iso(45) },
-    { id: 'p3', job_number: 'AR-26-103', name: 'Kitchen fire — smoke & soot', client_id: 'c4', status: 'active', service_type: 'Fire & Smoke Damage', loss_address: '301 Kingsway Cres, Etobicoke', loss_type: 'Fire & smoke damage', date_of_loss: day(20), start_date: day(19), claim_number: 'TD-55102-F', insurer: 'TD Insurance', adjuster_name: 'Omar Haddad', deductible: 2500, contract_value: 22400, job_type: 'repairs', payer_type: 'private', created_at: iso(20) },
-    { id: 'p4', job_number: 'AR-26-104', name: 'Parking garage sewer backup', client_id: 'c5', status: 'active', service_type: 'Sewage Cleanup', loss_address: '9255 Jane St, P2 Level, Vaughan', loss_type: 'Sewage backup', date_of_loss: day(12), start_date: day(12), claim_number: 'WAW-90311', insurer: 'Wawanesa', deductible: 10000, po_number: 'YR-1188-221', job_type: 'emergency', created_at: iso(12) },
-    { id: 'p5', job_number: 'AR-26-105', name: 'Clinic renovation — phase 1', client_id: 'c6', status: 'lead', service_type: 'Renovation', loss_address: '1200 Lakeshore Rd E, Oakville', job_type: 'renovation', created_at: iso(6) },
+    { id: 'p1', referral_source: 'Property manager', referred_by: 'Brookfield Residential Management', job_number: 'AR-26-101', name: 'Unit 1704 & 1604 water escape', client_id: 'c1', status: 'completed', service_type: 'Water Damage', loss_address: '88 Harbour St, Units 1704 & 1604, Toronto', loss_type: 'Water damage', date_of_loss: day(160), start_date: day(160), completion_date: day(110), claim_number: 'CLM-88-44120', insurer: 'Intact Insurance', adjuster_name: 'Mark Chen', adjuster_email: 'mchen@example.com', deductible: 25000, po_number: 'PO-2417-0912', contract_value: 48600, job_type: 'repairs', xactimate_ref: 'TSCC2417-1704', created_at: iso(160) },
+    { id: 'p2', referral_source: 'Insurance adjuster', referred_by: 'Julie Park, Aviva', job_number: 'AR-26-102', name: 'Basement flood & rebuild', client_id: 'c2', status: 'active', service_type: 'Reconstruction', loss_address: '14 Maple Grove Dr, Mississauga', loss_type: 'Water damage', date_of_loss: day(45), start_date: day(44), claim_number: 'AV-2026-77812', insurer: 'Aviva Canada', adjuster_name: 'Julie Park', deductible: 1000, contract_value: 38250, job_type: 'repairs', xactimate_ref: 'MENSAH-AV77812', created_at: iso(45) },
+    { id: 'p3', referral_source: 'Google search', job_number: 'AR-26-103', name: 'Kitchen fire — smoke & soot', client_id: 'c4', status: 'active', service_type: 'Fire & Smoke Damage', loss_address: '301 Kingsway Cres, Etobicoke', loss_type: 'Fire & smoke damage', date_of_loss: day(20), start_date: day(19), claim_number: 'TD-55102-F', insurer: 'TD Insurance', adjuster_name: 'Omar Haddad', deductible: 2500, contract_value: 22400, job_type: 'repairs', payer_type: 'private', created_at: iso(20) },
+    { id: 'p4', referral_source: 'Repeat customer', referred_by: 'Del Property Management', job_number: 'AR-26-104', name: 'Parking garage sewer backup', client_id: 'c5', status: 'active', service_type: 'Sewage Cleanup', loss_address: '9255 Jane St, P2 Level, Vaughan', loss_type: 'Sewage backup', date_of_loss: day(12), start_date: day(12), claim_number: 'WAW-90311', insurer: 'Wawanesa', deductible: 10000, po_number: 'YR-1188-221', job_type: 'emergency', created_at: iso(12) },
+    { id: 'p5', referral_source: 'Past client', referred_by: 'Referred by TSCC 2417', job_number: 'AR-26-105', name: 'Clinic renovation — phase 1', client_id: 'c6', status: 'lead', service_type: 'Renovation', loss_address: '1200 Lakeshore Rd E, Oakville', job_type: 'renovation', created_at: iso(6) },
   ]
   const inv = (o: Partial<Invoice> & Pick<Invoice, 'id' | 'number' | 'items'>): Invoice => {
     const base: Invoice = {
@@ -171,10 +175,10 @@ function seed(): DB {
   ]
   // Crew and this week's schedule
   const crew: Tables['crew'][] = [
-    { id: 'w1', name: 'Marcus Reid', trade: 'Lead technician', phone: '(416) 555-0191', color: '#0B1F3A', active: true, created_at: iso(200) },
-    { id: 'w2', name: 'Jasmine Lee', trade: 'Water damage tech', phone: '(647) 555-0172', color: '#C77B30', active: true, created_at: iso(150) },
-    { id: 'w3', name: 'Tomás García', trade: 'Carpenter', phone: '(905) 555-0156', color: '#0F766E', active: true, created_at: iso(120) },
-    { id: 'w4', name: 'Kwame Asante', trade: 'Technician', phone: '(416) 555-0148', color: '#7C3AED', active: true, created_at: iso(60) },
+    { id: 'w1', hourly_cost: 42, name: 'Marcus Reid', trade: 'Lead technician', phone: '(416) 555-0191', color: '#0B1F3A', active: true, created_at: iso(200) },
+    { id: 'w2', hourly_cost: 34, name: 'Jasmine Lee', trade: 'Water damage tech', phone: '(647) 555-0172', color: '#C77B30', active: true, created_at: iso(150) },
+    { id: 'w3', hourly_cost: 38, name: 'Tomás García', trade: 'Carpenter', phone: '(905) 555-0156', color: '#0F766E', active: true, created_at: iso(120) },
+    { id: 'w4', hourly_cost: 30, name: 'Kwame Asante', trade: 'Technician', phone: '(416) 555-0148', color: '#7C3AED', active: true, created_at: iso(60) },
   ]
   const at = (daysFromToday: number, h: number, m = 0) => {
     const d = new Date()
@@ -243,10 +247,115 @@ function seed(): DB {
     upd('u5', 'p2', 6, 10, 'Drywall and painting are complete. The flooring is booked for tomorrow, followed by baseboards and trim.', 'Priya Shah'),
     upd('u6', 'p4', 11, 18, 'Extraction and disinfection of the P2 level are complete. Drying equipment is running and a technician will take readings every morning.', 'Daniel Okafor'),
   ]
+
+  // Price book: learned from past invoices plus common restoration items
+  const pi = (id: string, category: string, name: string, unit: string, rate: number, basis: Tables['price_items']['basis'], source: Tables['price_items']['source'] = 'history', waste_pct = 0, description = ''): Tables['price_items'] => ({ id, category, name, unit, rate, basis, source, waste_pct, description, taxable: true, active: true, times_used: source === 'history' ? 3 : 0, created_at: iso(30) })
+  const price_items: Tables['price_items'][] = [
+    pi('pb1', 'Water mitigation', 'Emergency service call & water extraction', 'sq ft', 1.35, 'floor_sf', 'history', 0, 'Truck-mounted extraction of standing water'),
+    pi('pb2', 'Water mitigation', 'Antimicrobial treatment', 'sq ft', 0.42, 'floor_sf', 'history'),
+    pi('pb3', 'Water mitigation', 'Flood cut & remove wet drywall', 'sq ft', 2.15, 'flood_cut_sf', 'starter', 0, 'Cut drywall from the floor up and bag debris'),
+    pi('pb4', 'Water mitigation', 'Remove wet baseboard', 'lin ft', 1.1, 'perimeter_lf', 'starter'),
+    pi('pb5', 'Water mitigation', 'Remove wet carpet & pad', 'sq ft', 0.95, 'floor_sf', 'starter'),
+    pi('pb6', 'Drying equipment', 'Dehumidifier (LGR) per day', 'days', 95, 'days', 'history'),
+    pi('pb7', 'Drying equipment', 'Air mover per day', 'days', 32, 'days', 'history'),
+    pi('pb8', 'Drying equipment', 'Moisture monitoring visit', 'visits', 185, 'manual', 'history'),
+    pi('pb9', 'Rebuild', 'Drywall replacement & taping', 'sq ft', 9.5, 'flood_cut_sf', 'history', 10),
+    pi('pb10', 'Rebuild', 'Insulation, batt R-14', 'sq ft', 2.4, 'flood_cut_sf', 'starter', 5),
+    pi('pb11', 'Rebuild', 'Paint walls, 2 coats', 'sq ft', 1.85, 'wall_sf', 'history'),
+    pi('pb12', 'Rebuild', 'Paint ceiling', 'sq ft', 1.65, 'ceiling_sf', 'starter'),
+    pi('pb13', 'Rebuild', 'Luxury vinyl plank flooring', 'sq ft', 7.85, 'floor_sf', 'history', 8),
+    pi('pb14', 'Rebuild', 'Engineered hardwood flooring', 'sq ft', 14.75, 'floor_sf', 'history', 8),
+    pi('pb15', 'Rebuild', 'Baseboards & trim', 'lin ft', 8.25, 'perimeter_lf', 'history', 5),
+    pi('pb16', 'Cleaning', 'Smoke & soot cleaning, walls and ceiling', 'sq ft', 0.9, 'wall_sf', 'starter'),
+    pi('pb17', 'Cleaning', 'HEPA vacuum & wipe down', 'sq ft', 0.55, 'floor_sf', 'starter'),
+    pi('pb18', 'General', 'Debris removal & disposal', 'loads', 650, 'manual', 'history'),
+    pi('pb19', 'General', 'Content manipulation (move & block)', 'room', 85, 'room', 'starter'),
+  ]
+  // Floor plan of the Mensah basement
+  const rm = (id: string, name: string, l: number, w: number, x: number, y: number, extra: Partial<Tables['rooms']> = {}): Tables['rooms'] => ({ id, project_id: 'p2', name, level: 'Basement', length_ft: l, width_ft: w, height_ft: 7.5, area_sf: null, openings_sf: 0, doors: 1, windows: 1, flood_cut_ft: 2, affected: true, x_ft: x, y_ft: y, source: 'manual', created_at: iso(44), ...extra })
+  const rooms: Tables['rooms'][] = [
+    rm('r1', 'Rec room', 22, 16, 0, 0, { doors: 2, windows: 2, source: 'scan' }),
+    rm('r2', 'Bedroom', 12, 11, 22, 0, { source: 'scan' }),
+    rm('r3', 'Bathroom', 8, 6, 22, 11, { windows: 0, flood_cut_ft: 4 }),
+    rm('r4', 'Laundry', 10, 7, 30, 11, { windows: 0 }),
+    rm('r5', 'Hallway', 14, 4, 0, 16, { windows: 0, doors: 0 }),
+    rm('r6', 'Utility room', 9, 8, 14, 16, { affected: false, windows: 0, flood_cut_ft: 0 }),
+  ]
+  // Time clock: this week's hours, plus two crew on the clock now
+  const te = (id: string, crew_id: string, project_id: string | null, d: number, h: number, hours: number, brk = 30, notes = ''): Tables['time_entries'] => ({ id, crew_id, project_id, clock_in: at(d, h), clock_out: at(d, h + hours), break_min: brk, notes, in_lat: 43.64, in_lng: -79.51, created_at: at(d, h) })
+  const dow = (new Date().getDay() + 6) % 7 // 0 = Monday
+  const time_entries: Tables['time_entries'][] = []
+  for (let d = -dow - 7; d < 0; d++) {
+    const wd = new Date(Date.now() + d * 86400000).getDay()
+    if (wd === 0 || wd === 6) continue
+    time_entries.push(te(`t${d}a`, 'w3', d < -3 ? 'p2' : 'p3', d, 8, 8.5, 30, d < -3 ? 'Drywall and finishing' : 'Cabinets and counters'))
+    time_entries.push(te(`t${d}b`, 'w4', d % 2 ? 'p3' : 'p2', d, 8, 8, 30))
+    time_entries.push(te(`t${d}c`, 'w1', 'p3', d, 7, 9, 45, 'Site lead'))
+    if (d % 3 === 0) time_entries.push(te(`t${d}d`, 'w2', 'p4', d, 9, 3, 0, 'Drying readings'))
+  }
+  const openAt = new Date(Date.now() - 3.2 * 3600000).toISOString()
+  time_entries.push({ id: 'topen1', crew_id: 'w3', project_id: 'p3', clock_in: openAt, clock_out: null, break_min: 0, notes: null, in_lat: 43.6421, in_lng: -79.5198, created_at: openAt })
+  time_entries.push({ id: 'topen2', crew_id: 'w4', project_id: 'p3', clock_in: openAt, clock_out: null, break_min: 0, notes: null, in_lat: 43.6422, in_lng: -79.5197, created_at: openAt })
+  // Equipment and where it has been
+  const eq = (id: string, name: string, kind: Tables['equipment']['kind'], asset_tag: string, daily_rate: number, project_id: string | null = null, placedDaysAgo?: number): Tables['equipment'] => ({ id, name, kind, asset_tag, serial: `SN${asset_tag.replace('-', '')}7731`, daily_rate, status: project_id ? 'on_job' : 'available', project_id, placed_at: project_id ? iso(placedDaysAgo ?? 1, 9) : null, created_at: iso(300) })
+  const equipment: Tables['equipment'][] = [
+    eq('eq1', 'LGR 7000XLi dehumidifier', 'dehumidifier', 'DH-01', 95),
+    eq('eq2', 'LGR 7000XLi dehumidifier', 'dehumidifier', 'DH-02', 95),
+    eq('eq3', 'LGR 3500i dehumidifier', 'dehumidifier', 'DH-03', 85, 'p4', 12),
+    eq('eq4', 'Velo Pro air mover', 'air_mover', 'AM-01', 32),
+    eq('eq5', 'Velo Pro air mover', 'air_mover', 'AM-02', 32),
+    eq('eq6', 'Velo Pro air mover', 'air_mover', 'AM-03', 32),
+    eq('eq7', 'Velo Pro air mover', 'air_mover', 'AM-04', 32),
+    eq('eq8', 'HEPA 500 air scrubber', 'air_scrubber', 'AS-01', 110, 'p3', 19),
+    eq('eq9', 'HEPA 500 air scrubber', 'air_scrubber', 'AS-02', 110, 'p3', 19),
+    eq('eq10', 'Protimeter MMS3 moisture meter', 'moisture_meter', 'MM-01', 0),
+    { ...eq('eq11', 'Electric heater 5 kW', 'heater', 'HT-01', 45), status: 'maintenance', notes: 'Fan bearing noisy, sent for repair' },
+  ]
+  const mv = (id: string, equipment_id: string, project_id: string, placed: number, removed?: number): Tables['equipment_moves'] => ({ id, equipment_id, project_id, placed_at: iso(placed, 9), removed_at: removed === undefined ? null : iso(removed, 16), created_at: iso(placed, 9) })
+  const equipment_moves: Tables['equipment_moves'][] = [
+    mv('m1', 'eq1', 'p4', 12, 8), mv('m2', 'eq2', 'p4', 12, 8), mv('m3', 'eq4', 'p4', 12, 9), mv('m4', 'eq5', 'p4', 12, 9), mv('m5', 'eq6', 'p4', 12, 8), mv('m6', 'eq7', 'p4', 12, 8),
+    mv('m7', 'eq3', 'p4', 12), mv('m8', 'eq8', 'p3', 19), mv('m9', 'eq9', 'p3', 19),
+    mv('m10', 'eq1', 'p2', 44, 38), mv('m11', 'eq2', 'p2', 44, 38), mv('m12', 'eq4', 'p2', 44, 39), mv('m13', 'eq5', 'p2', 44, 39),
+  ]
+  // Calls and texts from the Quo line
+  const call = (o: Partial<Tables['calls']> & Pick<Tables['calls'], 'id' | 'direction' | 'status' | 'started_at'>): Tables['calls'] => ({ quo_id: 'AC' + o.id, quo_number: '+14374762407', created_at: o.started_at, ...o })
+  const calls: Tables['calls'][] = [
+    call({ id: 'k1', direction: 'incoming', status: 'missed', external_number: '+14165550177', started_at: new Date(Date.now() - 42 * 60000).toISOString(), voicemail_url: 'https://example.com/vm.mp3', voicemail_transcript: 'Hi, this is Paul at 52 Elm Avenue in North York. Our hot water tank burst this morning and the basement has about an inch of water. Please call me back as soon as you can.' }),
+    call({ id: 'k2', direction: 'incoming', status: 'completed', external_number: '+16475550123', client_id: 'c4', project_id: 'p3', started_at: iso(1, 16), answered_at: iso(1, 16), duration_sec: 312, recording_url: 'https://example.com/rec.mp3',
+      summary: ['Sarah asked when painting of the main floor will be finished.', 'Confirmed painting starts tomorrow at 8 am and should finish the same day.', 'She wants the final walkthrough on Thursday afternoon.'],
+      next_steps: ['Book the final walkthrough for Thursday at 3 pm', 'Send the certificate of satisfaction before the walkthrough'],
+      transcript: [
+        { identifier: '+16475550123', userId: null, content: 'Hi, it\'s Sarah Thompson on Kingsway. I wanted to check when the painting will be done.', start: 0, end: 6 },
+        { identifier: '+14374762407', userId: 'US1', content: 'Hi Sarah. The crew starts painting the main floor tomorrow at 8 and should be finished by the end of the day.', start: 6, end: 13 },
+        { identifier: '+16475550123', userId: null, content: 'Perfect. Could we do the final walkthrough on Thursday afternoon?', start: 13, end: 18 },
+        { identifier: '+14374762407', userId: 'US1', content: 'Thursday at 3 works. I\'ll send the certificate so you can look it over first.', start: 18, end: 24 },
+      ] }),
+    call({ id: 'k3', direction: 'outgoing', status: 'completed', external_number: '+14165550142', client_id: 'c1', started_at: iso(2, 10), answered_at: iso(2, 10), duration_sec: 148 }),
+    call({ id: 'k4', direction: 'incoming', status: 'completed', external_number: '+19055550199', client_id: 'c5', project_id: 'p4', started_at: iso(3, 9), answered_at: iso(3, 9), duration_sec: 425, recording_url: 'https://example.com/rec2.mp3',
+      summary: ['Kevin reported the P2 drain is clear and the smell is gone.', 'The board wants the invoice split between the reserve fund and the claim.'], next_steps: ['Ask the adjuster about splitting INV-1006'] }),
+    call({ id: 'k5', direction: 'incoming', status: 'completed', external_number: '+19055550187', client_id: 'c2', project_id: 'p2', started_at: iso(6, 14), answered_at: iso(6, 14), duration_sec: 96 }),
+    call({ id: 'k6', direction: 'incoming', status: 'missed', external_number: '+14165550133', inquiry_id: 'q1', started_at: iso(0, 8), notes: 'Called back at 8:20. Booked for 10 am.' }),
+  ]
+  const tx = (id: string, direction: Tables['text_messages']['direction'], external_number: string, body: string, created_at: string, client_id: string | null = null, project_id: string | null = null): Tables['text_messages'] => ({ id, quo_id: 'MS' + id, direction, status: direction === 'outgoing' ? 'delivered' : 'received', external_number, quo_number: '+14374762407', body, client_id, project_id, created_at })
+  const text_messages: Tables['text_messages'][] = [
+    tx('s1', 'outgoing', '+19055550187', 'Hi Daniel, it\'s Arctiv. The flooring crew will be at your place tomorrow at 8 am. Please clear the stairs if you can.', iso(1, 15), 'c2', 'p2'),
+    tx('s2', 'incoming', '+19055550187', 'Great, thank you! Side door will be unlocked.', iso(1, 16), 'c2', 'p2'),
+    tx('s3', 'outgoing', '+19055550187', 'Perfect. See you then.', iso(1, 16), 'c2', 'p2'),
+    tx('s4', 'incoming', '+16475550123', 'Is it ok if the dog is home during painting?', iso(0, 7), 'c4', 'p3'),
+  ]
+  const al = (id: string, automation: string, entity_id: string, status: Tables['automation_log']['status'], detail: string, daysAgo: number, hour: number): Tables['automation_log'] => ({ id, automation, key: `${automation}:${entity_id}:${id}`, entity_type: 'project', entity_id, status, detail, created_at: iso(daysAgo, hour) })
+  const automation_log: Tables['automation_log'][] = [
+    al('a1', 'digest', 'all', 'sent', 'Daily job file check: 3 jobs need attention', 0, 7),
+    al('a2', 'status', 'p3', 'sent', 'Job started email to sarah.t@example.com (AR-26-103)', 19, 9),
+    al('a3', 'welcome', 'p4', 'sent', 'Welcome email with project page to kosei@example.com (AR-26-104)', 12, 7),
+    al('a4', 'estimate48', 'p5', 'skipped', 'AR-26-105 already has an estimate', 4, 10),
+    al('a5', 'digest', 'all', 'sent', 'Daily job file check: 3 jobs need attention', 1, 7),
+  ]
   return {
     company_settings: [company],
     clients, projects, invoices, payments, documents, inquiries, activity,
     crew, visits, job_photos: [], drying_logs, expenses, client_updates,
+    price_items, rooms, plan_files: [], time_entries, equipment, equipment_moves, automation_log, calls, text_messages,
     signatures: [sig('d1', 'corporation_rep', 'Amanda Liu', 'Property Manager'), sig('d1', 'arctiv_rep', 'Arctiv Representative'), sig('d2', 'owner1', 'Daniel Mensah'), sig('d2', 'owner2', 'Priya Mensah'), sig('d2', 'arctiv_rep', 'Arctiv Representative'), sig('d4', 'property_manager', 'Amanda Liu'), sig('d4', 'arctiv_rep', 'Arctiv Representative')],
     staff: [
       { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200), joined_at: iso(200) },
@@ -406,6 +515,7 @@ export const demoBackend: Backend = {
     }
     if (table === 'clients') { r.tags ??= []; r.portal_token ??= uid() }
     if (table === 'job_photos') r.client_visible ??= true
+    if (table === 'time_entries' && !r.clock_out && state.time_entries.some((t) => t.crew_id === r.crew_id && !t.clock_out)) throw new Error('duplicate key value violates unique constraint "time_entries_one_open"')
     ;(state[table] as unknown[]).unshift(r)
     if (table === 'payments') rollup(r.invoice_id as string)
     save()
@@ -520,6 +630,24 @@ export const demoBackend: Backend = {
       }
       save()
       return { ok: true, demo: true } as never
+    }
+    if (fn === 'phone') {
+      const b = body as { action: string; api_key?: string; phone_number?: string; to?: string; body?: string; client_id?: string | null; project_id?: string | null }
+      const c = state.company_settings[0]
+      const numbers = [{ id: 'PN1', number: '+14374762407', name: 'Arctiv main line' }, { id: 'PN2', number: '+16475550100', name: 'After-hours emergency' }]
+      if (b.action === 'connect') {
+        if (!b.api_key || b.api_key.length < 8) throw new Error('Quo did not accept that API key. Copy it again from Quo → Settings → API.')
+        c.quo_connected_at = now(); c.quo_phone_number = numbers[0].number
+      } else if (b.action === 'disconnect') {
+        c.quo_connected_at = null; c.quo_phone_number = null
+      } else if (b.action === 'set-number') {
+        c.quo_phone_number = b.phone_number ?? null
+      } else if (b.action === 'send-text') {
+        if (!c.quo_connected_at) throw new Error('Connect Quo first')
+        state.text_messages.unshift({ id: uid(), quo_id: null, direction: 'outgoing', status: 'sent', external_number: b.to, quo_number: c.quo_phone_number, body: String(b.body), client_id: b.client_id ?? null, project_id: b.project_id ?? null, sent_by: 'demo-user', created_at: now() })
+      }
+      save()
+      return { connected: !!c.quo_connected_at, phone_number: c.quo_phone_number ?? null, connected_at: c.quo_connected_at ?? null, numbers: c.quo_connected_at ? numbers : [], last_event: state.calls[0]?.started_at ?? null } as never
     }
     if (fn === 'portal-files') {
       // Demo photos are stored as data URLs, so the path is already viewable

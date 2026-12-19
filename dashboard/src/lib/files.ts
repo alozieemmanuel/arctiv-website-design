@@ -54,6 +54,22 @@ export async function uploadJobFile(folder: string, file: File): Promise<string>
   return path
 }
 
+const PLAN_TYPES: Record<string, string> = { json: 'application/json', usdz: 'model/vnd.usdz+zip', zip: 'application/zip', dxf: 'application/dxf', pdf: 'application/pdf', esx: 'application/octet-stream' }
+
+/** Upload a plan or scan from any app (RoomPlan JSON, magicplan PDF, ESX, DXF, images). Images are resized. */
+export async function uploadPlanFile(folder: string, file: File): Promise<string> {
+  if (file.type.startsWith('image/')) return uploadJobFile(folder, file)
+  const ext = (file.name.split('.').pop() || 'bin').toLowerCase()
+  if (isDemo || !supabase) {
+    if (file.size > 1_500_000) throw new Error('Large scan files can be uploaded in the live Hub. In the demo, keep files under 1.5 MB.')
+    return toDataUrl(file)
+  }
+  const path = `${folder}/${new Date().toISOString().slice(0, 10)}-${uid()}.${ext}`
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: PLAN_TYPES[ext] ?? 'application/octet-stream', upsert: false })
+  if (error) throw new Error(error.message)
+  return path
+}
+
 export async function removeJobFile(path?: string | null) {
   if (!path || path.startsWith('data:') || isDemo || !supabase) return
   await supabase.storage.from(BUCKET).remove([path])

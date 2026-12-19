@@ -5,6 +5,7 @@ import { format, startOfMonth, subMonths } from 'date-fns'
 import { AlertTriangle, ArrowUpRight, Inbox, Wallet, TrendingUp, ClipboardSignature, Receipt, FileText, ChevronRight, Table2, BarChart3 } from 'lucide-react'
 import { Card, CardHeader, Avatar, Empty } from '@/components/ui'
 import { TodaySchedule } from './Schedule'
+import { JobFileAudit } from '@/components/JobFileCheck'
 import { StatusBadge, UrgencyBadge } from '@/components/StatusBadge'
 import { useTable } from '@/lib/store'
 import { useAuth } from '@/lib/auth'
@@ -106,7 +107,13 @@ export function Overview() {
         <Stat icon={<Inbox className="w-4 h-4" />} label="New inquiries" value={String(s.newInq.length)} sub={s.emergencies ? `${s.emergencies} emergency` : 'From arctiv.ca'} to="/inquiries" />
       </div>
 
-      <TodaySchedule />
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <TodaySchedule />
+        <Card>
+          <CardHeader title="Job file check" subtitle="Jobs missing paperwork, photos or billing" action={<Link to="/reports#audit" className="text-xs font-medium text-copper-600 hover:text-copper-700 flex items-center gap-0.5">All jobs<ArrowUpRight className="w-3 h-3" /></Link>} />
+          <JobFileAudit limit={4} />
+        </Card>
+      </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {/* Revenue chart */}

@@ -203,11 +203,16 @@ export function ProjectDialog({ open, onClose, project, initial, onSaved }: { op
           </Select>
         </Field>
         <Field label="Xactimate estimate / file" hint="As named in Xactimate or XactAnalysis" className="col-span-6 sm:col-span-3"><Input value={f.xactimate_ref ?? ''} onChange={set('xactimate_ref')} /></Field>
+        <div className="col-span-6 pt-1 text-2xs font-semibold uppercase tracking-wider text-ink-400">Where the job came from</div>
+        <Field label="Referral source" hint="Shows up in Reports, so you can see which sources bring the most work" className="col-span-6 sm:col-span-3"><ComboInput listId="referral-sources" options={REFERRAL_SOURCES} value={f.referral_source ?? ''} onChange={set('referral_source')} placeholder="Type or pick" /></Field>
+        <Field label="Referred by" hint="Name of the adjuster, broker, plumber or past client" className="col-span-6 sm:col-span-3"><Input value={f.referred_by ?? ''} onChange={set('referred_by')} /></Field>
         <Field label="Notes" className="col-span-6"><Textarea rows={2} value={f.notes ?? ''} onChange={set('notes')} /></Field>
       </div>
     </Modal>
   )
 }
+
+export const REFERRAL_SOURCES = ['Insurance adjuster', 'Insurance company program', 'Broker', 'Property manager', 'Plumber', 'Past client', 'Friend or family referral', 'Google search', 'Google Maps / reviews', 'Website', 'Social media', 'Realtor', 'Contractor', 'Repeat customer', 'Signage / truck', 'Other']
 
 /* ── Email / send ───────────────────────────────────────────────── */
 export function SendDialog({
