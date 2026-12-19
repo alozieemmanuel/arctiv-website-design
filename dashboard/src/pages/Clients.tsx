@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Avatar, Badge, Button, Card, CardHeader, Empty, KV, PageHeader, SearchInput, Select, type Tone } from '@/components/ui'
 import { StatusBadge } from '@/components/StatusBadge'
 import { ClientDialog, Confirm, ProjectDialog } from '@/components/dialogs'
+import { ClientPortalCard } from '@/components/ClientPortal'
 import { invalidate, useRow, useTable } from '@/lib/store'
 import { db } from '@/lib/db'
 import { CLIENT_TYPES, DOC_LABEL, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
@@ -127,6 +128,7 @@ export function ClientDetail() {
             <KV label="Client since">{fmtDate(c.created_at)}</KV>
             {c.notes && <p className="text-xs text-ink-500 mt-2 whitespace-pre-line bg-ink-50 rounded-lg p-2.5">{c.notes}</p>}
           </Card>
+          <ClientPortalCard client={c} />
         </div>
         <div className="lg:col-span-2 space-y-4">
           <Card>

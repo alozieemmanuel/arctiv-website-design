@@ -93,6 +93,55 @@ Deno.serve(async (req) => {
       await db.from('documents').update(patch).eq('id', doc.id)
       entityType = doc.kind
       await logActivity(db, { entity_type: doc.kind, entity_id: doc.id, action: 'sent', message: `${doc.number} sent for signature to ${to.join(', ')}` })
+    } else if (body.type === 'portal' || body.type === 'update') {
+      // The client's private project page, or a progress update that links to it
+      let update: { id: string; message: string; project_id: string } | null = null
+      let clientId = body.id as string
+      let projectName = ''
+      if (body.type === 'update') {
+        const { data: u } = await db.from('client_updates').select('id, message, project_id').eq('id', body.id).single()
+        if (!u) return json({ error: 'Update not found' }, 404)
+        update = u
+        const { data: p } = await db.from('projects').select('client_id, name, job_number').eq('id', u.project_id).single()
+        if (!p?.client_id) return json({ error: 'This project has no client' }, 400)
+        clientId = p.client_id
+        projectName = p.name
+      }
+      const { data: cl } = await db.from('clients').select('id, name, contact_name, portal_token').eq('id', clientId).single()
+      if (!cl) return json({ error: 'Client not found' }, 404)
+      const url = `${base}/portal/${cl.portal_token}`
+      const hello = `Hi ${cl.contact_name || cl.name || 'there'},`
+      if (update) {
+        subject ||= `Update on your project: ${projectName}`
+        html = brandedEmail({
+          company,
+          eyebrow: 'Project update',
+          title: projectName,
+          intro: `${hello}\n\n${update.message}`,
+          cta: { label: 'View your project page', url },
+          outro: 'Your project page shows the latest progress, upcoming visits, photos and documents at any time.',
+          signature: company?.email_signature,
+        })
+        await db.from('client_updates').update({ emailed_at: new Date().toISOString() }).eq('id', update.id)
+        entityType = 'project'
+        entityId = update.project_id
+        await logActivity(db, { entity_type: 'project', entity_id: update.project_id, action: 'emailed', message: `Project update emailed to ${to.join(', ')}` })
+      } else {
+        subject ||= `Your project page with ${company?.company_name ?? 'Arctiv'}`
+        html = brandedEmail({
+          company,
+          eyebrow: 'Your project page',
+          title: 'Follow your project as it happens',
+          intro: body.message || `${hello}\n\nThank you for choosing ${company?.company_name ?? 'Arctiv'}. We have set up a private page for you, where you can follow your project from start to finish: the progress, upcoming site visits, photos, updates from our team, and any documents to sign or invoices to pay.`,
+          cta: { label: 'Open my project page', url },
+          outro: 'This link is private to you. Bookmark it to check back at any time, from your phone or computer.',
+          signature: company?.email_signature,
+        })
+        await db.from('clients').update({ portal_sent_at: new Date().toISOString() }).eq('id', cl.id)
+        entityType = 'client'
+        entityId = cl.id
+        await logActivity(db, { entity_type: 'client', entity_id: cl.id, action: 'sent', message: `Client portal link emailed to ${to.join(', ')}` })
+      }
     } else if (body.type === 'custom') {
       if (!subject) return json({ error: 'Subject is required' }, 400)
       html = brandedEmail({ company, title: body.title || subject, intro: body.message, signature: company?.email_signature })

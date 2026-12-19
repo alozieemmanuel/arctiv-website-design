@@ -10,6 +10,7 @@ import { db } from '@/lib/db'
 import { DOC_LABEL, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
 import { ProgressBilling } from '@/components/ProgressBilling'
 import { ProjectCosts, ProjectDrying, ProjectPhotos, ProjectSchedule } from './ProjectField'
+import { ClientUpdatesCard } from '@/components/ClientPortal'
 import { jobTypeLabel, payerFor, payerLabel } from '@/lib/billing'
 
 export function Projects() {
@@ -175,6 +176,7 @@ export function ProjectDetail() {
             <Card className="p-3.5"><p className="text-2xs text-ink-500">Outstanding</p><p className="text-base font-bold num mt-0.5 text-copper-600">{money(real.reduce((a, i) => a + i.balance, 0))}</p></Card>
           </div>
           {estimates.map((e) => <ProgressBilling key={e.id} estimate={e} invoices={invoices} compact />)}
+          <ClientUpdatesCard project={p} />
           <Card>
             <CardHeader title="Invoices & estimates" action={<div className="flex gap-1.5"><Button size="xs" onClick={() => nav(`/estimates/new?${q}`)}>New estimate</Button><Button size="xs" variant="primary" onClick={() => nav(`/invoices/new?${q}`)}>New invoice</Button></div>} />
             {inv.length === 0 ? <p className="px-4 pb-4 text-xs text-ink-400">Nothing yet.</p> : (
