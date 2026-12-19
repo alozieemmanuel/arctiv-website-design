@@ -110,7 +110,10 @@ export function Footer() {
 
           {/* Brand */}
           <div className="lg:col-span-1">
-            <img src="/arctiv_logo.png" alt="Arctiv" className="h-8 w-auto mb-4" />
+            <div className="flex items-center gap-2.5 mb-4">
+              <img src="/arctiv_logo.png" alt="" className="h-8 w-auto" />
+              <span className="font-bold uppercase leading-none tracking-[0.14em] text-xl text-white">Arctiv</span>
+            </div>
             <p className="text-slate-400 text-xs leading-relaxed mb-6">
               Emergency restoration, reconstruction, and renovation across Ontario
               and the Greater Toronto Area. Certified, insured, and available 24/7.

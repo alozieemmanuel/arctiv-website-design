@@ -102,7 +102,7 @@ export function Navbar() {
         <nav className="max-w-[1280px] mx-auto px-6 md:px-20">
           <div className="flex items-center justify-between h-[72px]">
             {/* Logo */}
-            <Logo light={!isScrolled} />
+            <Logo light={!isScrolled && !menuOpen} />
 
             {/* Desktop Navigation */}
             <div className="hidden lg:flex items-center gap-8">
@@ -214,7 +214,7 @@ export function Navbar() {
               aria-label="Toggle menu"
             >
               {menuOpen ? (
-                <X className={`w-5 h-5 ${isScrolled ? 'text-slate-800' : 'text-white'}`} />
+                <X className="w-5 h-5 text-slate-800" />
               ) : (
                 <Menu className={`w-5 h-5 ${isScrolled ? 'text-slate-800' : 'text-white'}`} />
               )}
