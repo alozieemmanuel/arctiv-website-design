@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Mail, Info } from 'lucide-react'
-import { AmountInput, Button, ComboInput, Field, Input, Modal, PhoneInput, Select, Textarea, formatPostal } from './ui'
+import { AmountInput, Button, Checkbox, ComboInput, Field, Input, Modal, PhoneInput, Select, Textarea, formatPostal } from './ui'
 import { db, logActivity } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
 import { isDemo } from '@/lib/supabase'
@@ -17,10 +17,12 @@ export function ClientDialog({ open, onClose, client, initial, onSaved }: { open
   const [f, setF] = useState<Partial<Client>>({})
   const [busy, setBusy] = useState(false)
   const [showErr, setShowErr] = useState(false)
+  const [sendPortal, setSendPortal] = useState(true)
   useEffect(() => {
     if (open) {
       setF(client ?? { type: 'private_owner', province: 'ON', city: 'Toronto', ...initial })
       setShowErr(false)
+      setSendPortal(true)
     }
   }, [open, client, initial])
   const set = (k: keyof Client) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF((p) => ({ ...p, [k]: e.target.value }))
@@ -38,10 +40,19 @@ export function ClientDialog({ open, onClose, client, initial, onSaved }: { open
     }
     setBusy(true)
     try {
-      const { id: _i, created_at: _c, updated_at: _u, ...rest } = f as Client
+      const { id: _i, created_at: _c, updated_at: _u, portal_token: _t, portal_sent_at: _s, portal_viewed_at: _v, ...rest } = f as Client
       const row = client ? await db.update('clients', client.id, rest) : await db.insert('clients', rest)
+      const email = row.email?.split(',')[0]?.trim()
+      if (!client && sendPortal && email) {
+        try {
+          await db.invoke('send-email', { type: 'portal', id: row.id, to: email })
+          toast.success('Client added', { description: `Their project page link was emailed to ${email}` })
+        } catch (e) {
+          toast.success('Client added')
+          toast.error(`The project page link was not sent: ${(e as Error).message}`)
+        }
+      } else toast.success(client ? 'Client updated' : 'Client added')
       invalidate('clients')
-      toast.success(client ? 'Client updated' : 'Client added')
       onSaved?.(row)
       onClose()
     } catch (e) {
@@ -78,6 +89,16 @@ export function ClientDialog({ open, onClose, client, initial, onSaved }: { open
           <Field label="Postal code"><Input value={f.postal_code ?? ''} onChange={(e) => val('postal_code')(formatPostal(e.target.value))} placeholder="M5V 2T6" /></Field>
         </div>
         <Field label="Notes" className="col-span-2"><Textarea rows={2} value={f.notes ?? ''} onChange={set('notes')} placeholder="Gate code, best time to call, insurer preferences…" /></Field>
+        {!client && (
+          <div className="col-span-2 rounded-lg border border-ink-150 bg-ink-50/60 px-3 py-2.5">
+            <Checkbox
+              checked={sendPortal && !!f.email?.trim()}
+              onChange={setSendPortal}
+              label="Email the client their project page link"
+              description={f.email?.trim() ? 'A private page where they can follow progress, visits, photos, documents and invoices.' : 'Add an email address to send it.'}
+            />
+          </div>
+        )}
       </div>
     </Modal>
   )

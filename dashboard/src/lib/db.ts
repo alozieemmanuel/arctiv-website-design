@@ -19,6 +19,7 @@ const ORDER: Partial<Record<TableName, string>> = {
   drying_logs: 'log_date',
   expenses: 'spent_on',
   job_photos: 'taken_at',
+  client_updates: 'created_at',
   crew: 'name',
 }
 

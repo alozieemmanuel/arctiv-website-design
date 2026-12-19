@@ -3,10 +3,10 @@
    experience matches production. */
 import type { Backend } from './db'
 import { clientRoles } from './propertyTypes'
-import type { Company, Doc, Invoice, LineItem, Payment, Staff, Tables, TableName } from './types'
+import type { Company, Doc, Invoice, LineItem, Payment, PortalData, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
-const KEY = 'arctiv-hub-demo-v3'
+const KEY = 'arctiv-hub-demo-v4'
 type DB = { [K in TableName]: Tables[K][] }
 
 const iso = (daysAgo: number, hour = 10) => {
@@ -84,6 +84,11 @@ function seed(): DB {
     { id: 'c5', type: 'condo_corporation', name: 'YRSCC 1188', corporation_number: 'YRSCC No. 1188', management_company: 'Del Property Management', contact_name: 'Kevin Osei', contact_title: 'Property Manager', email: 'kosei@example.com', phone: '(905) 555-0199', address_line: '9255 Jane St', city: 'Vaughan', province: 'ON', tags: ['condo'], created_at: iso(90) },
     { id: 'c6', type: 'commercial', name: 'Lakeshore Dental Group', contact_name: 'Dr. Elena Ruiz', email: 'office@example.com', phone: '(905) 555-0170', address_line: '1200 Lakeshore Rd E', city: 'Oakville', province: 'ON', tags: [], created_at: iso(40) },
   ]
+  for (const c of clients) c.portal_token = uid()
+  clients[0].portal_sent_at = iso(160); clients[0].portal_viewed_at = iso(30)
+  clients[1].portal_sent_at = iso(44); clients[1].portal_viewed_at = iso(1, 19)
+  clients[3].portal_sent_at = iso(19); clients[3].portal_viewed_at = iso(0, 8)
+  clients[4].portal_sent_at = iso(12)
   const projects: Tables['projects'][] = [
     { id: 'p1', job_number: 'AR-26-101', name: 'Unit 1704 & 1604 water escape', client_id: 'c1', status: 'completed', service_type: 'Water Damage', loss_address: '88 Harbour St, Units 1704 & 1604, Toronto', loss_type: 'Water damage', date_of_loss: day(160), start_date: day(160), completion_date: day(110), claim_number: 'CLM-88-44120', insurer: 'Intact Insurance', adjuster_name: 'Mark Chen', adjuster_email: 'mchen@example.com', deductible: 25000, po_number: 'PO-2417-0912', contract_value: 48600, job_type: 'repairs', xactimate_ref: 'TSCC2417-1704', created_at: iso(160) },
     { id: 'p2', job_number: 'AR-26-102', name: 'Basement flood & rebuild', client_id: 'c2', status: 'active', service_type: 'Reconstruction', loss_address: '14 Maple Grove Dr, Mississauga', loss_type: 'Water damage', date_of_loss: day(45), start_date: day(44), claim_number: 'AV-2026-77812', insurer: 'Aviva Canada', adjuster_name: 'Julie Park', deductible: 1000, contract_value: 38250, job_type: 'repairs', xactimate_ref: 'MENSAH-AV77812', created_at: iso(45) },
@@ -226,10 +231,22 @@ function seed(): DB {
     exp('x11', 'p1', 115, 'materials', 'Rona', 'Drywall, mud, trim', 2875.3),
   ]
   const sig = (document_id: string, role: string, name: string, title = ''): Tables['signatures'] => ({ id: uid(), document_id, role, name, title, method: 'typed', image: `typed:${name}`, signed_at: documents.find((d) => d.id === document_id)?.signed_at ?? iso(1), ip: '99.230.14.2' })
+  // Progress notes written for clients
+  const upd = (id: string, project_id: string, daysAgo: number, hour: number, message: string, author_name: string, emailed = true): Tables['client_updates'] => ({
+    id, project_id, message, author_name, emailed_at: emailed ? iso(daysAgo, hour) : null, created_at: iso(daysAgo, hour),
+  })
+  const client_updates: Tables['client_updates'][] = [
+    upd('u1', 'p3', 19, 16, 'Our crew finished the emergency cleaning today. The smoke smell will fade over the next few days while the air scrubbers keep running.', 'Daniel Okafor'),
+    upd('u2', 'p3', 9, 11, 'Your new kitchen cabinets have arrived and are stored safely in the garage. Installation is booked for the week ahead.', 'Daniel Okafor'),
+    upd('u3', 'p3', 1, 17, 'Cabinets and counters are in. Painting of the main floor starts tomorrow at 8 am, and we expect to finish the same day.', 'Daniel Okafor'),
+    upd('u4', 'p2', 30, 15, 'The basement is fully dry and the moisture readings have reached the target. Rebuilding starts with framing and insulation this week.', 'Priya Shah'),
+    upd('u5', 'p2', 6, 10, 'Drywall and painting are complete. The flooring is booked for tomorrow, followed by baseboards and trim.', 'Priya Shah'),
+    upd('u6', 'p4', 11, 18, 'Extraction and disinfection of the P2 level are complete. Drying equipment is running and a technician will take readings every morning.', 'Daniel Okafor'),
+  ]
   return {
     company_settings: [company],
     clients, projects, invoices, payments, documents, inquiries, activity,
-    crew, visits, job_photos: [], drying_logs, expenses,
+    crew, visits, job_photos: [], drying_logs, expenses, client_updates,
     signatures: [sig('d1', 'corporation_rep', 'Amanda Liu', 'Property Manager'), sig('d1', 'arctiv_rep', 'Arctiv Representative'), sig('d2', 'owner1', 'Daniel Mensah'), sig('d2', 'owner2', 'Priya Mensah'), sig('d2', 'arctiv_rep', 'Arctiv Representative'), sig('d4', 'property_manager', 'Amanda Liu'), sig('d4', 'arctiv_rep', 'Arctiv Representative')],
     staff: [
       { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200), joined_at: iso(200) },
@@ -330,6 +347,39 @@ function publicDocument(token: string) {
   return clone({ document: d, company: publicCompany(), required_roles: requiredRoles(d), signatures: state.signatures.filter((s) => s.document_id === d.id) })
 }
 
+function clientPortal(token: string): PortalData | null {
+  const c = state.clients.find((x) => x.portal_token === token)
+  if (!c) return null
+  if (!c.portal_viewed_at || Date.now() - new Date(c.portal_viewed_at).getTime() > 6 * 3600000) act('client', c.id, 'viewed', `${c.name} opened their client portal`)
+  c.portal_viewed_at = now()
+  save()
+  const first = (n: string) => n.split(' ')[0]
+  const projects = state.projects
+    .filter((p) => p.client_id === c.id)
+    .sort((a, b) => Number(['completed', 'closed'].includes(a.status)) - Number(['completed', 'closed'].includes(b.status)) || b.created_at.localeCompare(a.created_at))
+    .map((p) => {
+      const logs = state.drying_logs.filter((l) => l.project_id === p.id)
+      const dates = [...new Set(logs.map((l) => l.log_date))].sort()
+      return {
+        id: p.id, job_number: p.job_number, name: p.name, status: p.status, job_type: p.job_type, service_type: p.service_type,
+        loss_address: p.loss_address, loss_type: p.loss_type, date_of_loss: p.date_of_loss, start_date: p.start_date,
+        completion_date: p.completion_date, insurer: p.insurer, claim_number: p.claim_number, created_at: p.created_at,
+        documents: state.documents.filter((d) => d.project_id === p.id && !['draft', 'void'].includes(d.status)).sort((a, b) => a.created_at.localeCompare(b.created_at))
+          .map((d) => ({ kind: d.kind, number: d.number, status: d.status, sent_at: d.sent_at, signed_at: d.signed_at, token: d.public_token })),
+        invoices: state.invoices.filter((i) => i.project_id === p.id && !['draft', 'void'].includes(i.status)).sort((a, b) => a.issue_date.localeCompare(b.issue_date) || a.created_at.localeCompare(b.created_at))
+          .map((i) => ({ kind: i.kind, number: i.number, status: i.status, issue_date: i.issue_date, due_date: i.due_date, total: i.total, balance: i.balance, billing_stage: i.billing_stage, token: i.public_token })),
+        visits: state.visits.filter((v) => v.project_id === p.id && v.status !== 'cancelled').sort((a, b) => a.start_at.localeCompare(b.start_at))
+          .map((v) => ({ title: v.title, visit_type: v.visit_type, start_at: v.start_at, end_at: v.end_at, status: v.status, crew: state.crew.filter((w) => v.crew_ids.includes(w.id)).map((w) => first(w.name)).sort() })),
+        photos: state.job_photos.filter((ph) => ph.project_id === p.id && ph.client_visible !== false).sort((a, b) => b.taken_at.localeCompare(a.taken_at))
+          .map((ph) => ({ id: ph.id, path: ph.path, room: ph.room, caption: ph.caption, taken_at: ph.taken_at })),
+        updates: state.client_updates.filter((u) => u.project_id === p.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((u) => ({ message: u.message, author: u.author_name, created_at: u.created_at })),
+        drying: { days: dates.length, areas: new Set(logs.map((l) => l.room)).size, first: dates[0] ?? null, last: dates[dates.length - 1] ?? null },
+      }
+    })
+  return clone({ company: publicCompany(), client: { name: c.name, contact_name: c.contact_name, type: c.type }, projects })
+}
+
 export const demoBackend: Backend = {
   async list(table) {
     await sleep()
@@ -354,7 +404,8 @@ export const demoBackend: Backend = {
       if (r.job_number && state.projects.some((p) => p.job_number === r.job_number)) throw new Error('duplicate key value violates unique constraint "projects_job_number_key"')
       r.job_number ||= nextNumber('job')
     }
-    if (table === 'clients') r.tags ??= []
+    if (table === 'clients') { r.tags ??= []; r.portal_token ??= uid() }
+    if (table === 'job_photos') r.client_visible ??= true
     ;(state[table] as unknown[]).unshift(r)
     if (table === 'payments') rollup(r.invoice_id as string)
     save()
@@ -414,6 +465,7 @@ export const demoBackend: Backend = {
       save()
       return publicDocument(args.p_token) as never
     }
+    if (fn === 'get_client_portal') return clientPortal(args.p_token) as never
     if (fn === 'is_staff') return true as never
     throw new Error(`Unknown function ${fn}`)
   },
@@ -457,9 +509,22 @@ export const demoBackend: Backend = {
         d.signer_email = String(b.to)
         if (d.status === 'draft') d.status = 'sent'
         act(d.kind, d.id, 'sent', `${d.number} sent for signature to ${b.to}`, 'staff')
+      } else if (b.type === 'portal') {
+        const c = state.clients.find((x) => x.id === b.id)!
+        c.portal_sent_at = now()
+        act('client', c.id, 'sent', `Client portal link emailed to ${b.to}`, 'staff')
+      } else if (b.type === 'update') {
+        const u = state.client_updates.find((x) => x.id === b.id)!
+        u.emailed_at = now()
+        act('project', u.project_id, 'emailed', `Project update emailed to ${b.to}`, 'staff')
       }
       save()
       return { ok: true, demo: true } as never
+    }
+    if (fn === 'portal-files') {
+      // Demo photos are stored as data URLs, so the path is already viewable
+      const paths = (body as { paths: string[] }).paths ?? []
+      return { urls: Object.fromEntries(paths.map((p) => [p, p])) } as never
     }
     if (fn === 'create-checkout') {
       const inv = state.invoices.find((i) => i.public_token === (body as { token: string }).token)!

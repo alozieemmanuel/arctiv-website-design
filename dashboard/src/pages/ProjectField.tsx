@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Camera, CalendarDays, ChevronLeft, ChevronRight, Droplets, FileText, Pencil, Plus, Printer, Trash2, Wallet, X } from 'lucide-react'
-import { Button, Card, CardHeader, ComboInput, Empty, Field, IconButton, Input, Modal, Select, Textarea } from '@/components/ui'
+import { ArrowLeft, Camera, CalendarDays, ChevronLeft, ChevronRight, Droplets, EyeOff, FileText, Pencil, Plus, Printer, Trash2, Wallet, X } from 'lucide-react'
+import { Button, Card, CardHeader, ComboInput, Empty, Field, IconButton, Input, Modal, Select, Switch, Textarea } from '@/components/ui'
 import { Confirm } from '@/components/dialogs'
 import { DocShell, Section } from '@/components/docs/DocShell'
 import { db, logActivity } from '@/lib/db'
@@ -105,7 +105,7 @@ export function ProjectPhotos({ project }: { project: Project }) {
             </Select>
           )}
         </div>
-        <p className="text-2xs text-ink-500 mt-2">On a phone this opens the camera. Photos are resized and stored privately; only your team can see them.</p>
+        <p className="text-2xs text-ink-500 mt-2">On a phone this opens the camera. Photos are resized and stored privately. They also show on the client's project page unless you hide them (open a photo, then edit).</p>
       </Card>
       {list.length === 0 ? <Card className="mt-4"><Empty icon={<Camera className="w-5 h-5" />} title="No photos yet" description="Document the damage on arrival, during the work and at completion." /></Card> : groups.map(([g, ps]) => (
         <Card key={g} className="mt-4 p-4">
@@ -115,6 +115,7 @@ export function ProjectPhotos({ project }: { project: Project }) {
               <button key={p.id} onClick={() => setView(shown.indexOf(p))} className="group relative aspect-square rounded-lg overflow-hidden bg-ink-100">
                 {urls[p.path] ? <img src={urls[p.path]} alt={p.caption ?? ''} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition" /> : null}
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-[10px] text-white text-left truncate">{p.caption || fmtDate(p.taken_at, 'MMM d, h:mm a')}</span>
+                {p.client_visible === false && <span title="Hidden from the client" className="absolute top-1 right-1 w-5 h-5 rounded-md bg-black/60 text-white flex items-center justify-center"><EyeOff className="w-3 h-3" /></span>}
               </button>
             ))}
           </div>
@@ -151,10 +152,11 @@ function PhotoDialog({ photo, rooms, onClose, onDeleted }: { photo: JobPhoto | n
   if (!photo) return null
   return (
     <>
-      <Modal open onClose={onClose} title="Photo details" footer={<><Button variant="ghost" className="mr-auto text-red-600" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setDel(true)}>Delete</Button><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={async () => { await db.update('job_photos', photo.id, { room: f.room || null, caption: f.caption || null }); invalidate('job_photos'); toast.success('Saved'); onClose() }}>Save</Button></>}>
+      <Modal open onClose={onClose} title="Photo details" footer={<><Button variant="ghost" className="mr-auto text-red-600" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setDel(true)}>Delete</Button><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={async () => { await db.update('job_photos', photo.id, { room: f.room || null, caption: f.caption || null, client_visible: f.client_visible !== false }); invalidate('job_photos'); toast.success('Saved'); onClose() }}>Save</Button></>}>
         <div className="space-y-3">
           <Field label="Room / area"><ComboInput listId="photo-rooms-2" options={[...new Set([...rooms, ...ROOMS])]} value={f.room ?? ''} onChange={(e) => setF({ ...f, room: e.target.value })} /></Field>
           <Field label="Caption"><Input value={f.caption ?? ''} onChange={(e) => setF({ ...f, caption: e.target.value })} placeholder="e.g. Water line 14in on drywall" /></Field>
+          <Switch checked={f.client_visible !== false} onChange={(v) => setF({ ...f, client_visible: v })} label="Show on the client's project page" description="Turn off for photos meant only for the team or the adjuster." />
         </div>
       </Modal>
       <Confirm open={del} onClose={() => setDel(false)} title="Delete this photo?" message="It can't be recovered." onConfirm={async () => { await db.remove('job_photos', photo.id); await removeJobFile(photo.path); invalidate('job_photos'); toast.success('Photo deleted'); onDeleted(); onClose() }} />

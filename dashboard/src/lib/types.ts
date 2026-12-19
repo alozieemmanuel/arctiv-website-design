@@ -16,6 +16,10 @@ export interface Client {
   postal_code?: string | null
   notes?: string | null
   tags: string[]
+  /** Private link key for the client's project page (/portal/<token>) */
+  portal_token?: string
+  portal_sent_at?: string | null
+  portal_viewed_at?: string | null
   created_at: string
   updated_at?: string
 }
@@ -355,7 +359,19 @@ export interface JobPhoto {
   path: string
   room?: string | null
   caption?: string | null
+  /** Shown on the client's project page */
+  client_visible?: boolean
   taken_at: string
+  created_at: string
+}
+
+/** A short progress note written for the client, shown on their project page */
+export interface ClientUpdate {
+  id: string
+  project_id: string
+  message: string
+  author_name?: string | null
+  emailed_at?: string | null
   created_at: string
 }
 
@@ -417,5 +433,35 @@ export interface Tables {
   job_photos: JobPhoto
   drying_logs: DryingLog
   expenses: Expense
+  client_updates: ClientUpdate
 }
 export type TableName = keyof Tables
+
+/** What get_client_portal returns for one portal link */
+export interface PortalProject {
+  id: string
+  job_number?: string | null
+  name: string
+  status: ProjectStatus
+  job_type?: JobType | null
+  service_type?: string | null
+  loss_address?: string | null
+  loss_type?: string | null
+  date_of_loss?: string | null
+  start_date?: string | null
+  completion_date?: string | null
+  insurer?: string | null
+  claim_number?: string | null
+  created_at: string
+  documents: { kind: DocKind; number: string; status: DocStatus; sent_at?: string | null; signed_at?: string | null; token: string }[]
+  invoices: { kind: 'invoice' | 'estimate'; number: string; status: InvoiceStatus; issue_date: string; due_date?: string | null; total: number; balance: number; billing_stage?: string | null; token: string }[]
+  visits: { title: string; visit_type: VisitType; start_at: string; end_at?: string | null; status: VisitStatus; crew: string[] }[]
+  photos: { id: string; path: string; room?: string | null; caption?: string | null; taken_at: string }[]
+  updates: { message: string; author?: string | null; created_at: string }[]
+  drying: { days: number; areas: number; first?: string | null; last?: string | null } | null
+}
+export interface PortalData {
+  company: PublicCompany
+  client: { name: string; contact_name?: string | null; type: ClientType }
+  projects: PortalProject[]
+}

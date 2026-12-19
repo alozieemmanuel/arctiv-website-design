@@ -24,3 +24,6 @@ verify_jwt = false
 
 [functions.team]
 verify_jwt = true
+
+[functions.portal-files]
+verify_jwt = false
