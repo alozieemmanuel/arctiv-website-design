@@ -1,12 +1,12 @@
 // Public: called by the client-facing pages after a signature / estimate response
 // so the Arctiv team gets an email. It re-checks the database state, so it can't be spoofed.
-import { admin, APP_URL, cors, json, NOTIFY_EMAIL } from '../_shared/util.ts'
+import { admin, APP_URL, cors, json, NOTIFY_EMAIL, serve, serverError } from '../_shared/util.ts'
 import { brandedEmail, sendMail } from '../_shared/email.ts'
 
 const LABEL: Record<string, string> = { work_authorization: 'Work Authorization', certificate: 'Certificate of Satisfaction' }
 const ROLE: Record<string, string> = { owner1: 'Owner', owner2: 'Second owner', corporation_rep: 'Corporation representative', property_manager: 'Property manager', tenant: 'Tenant', landlord: 'Landlord consent', signatory: 'Authorized signer', arctiv_rep: 'Arctiv' }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
     const { token, kind } = await req.json()
@@ -51,6 +51,6 @@ Deno.serve(async (req) => {
     }
     return json({ ok: true })
   } catch (e) {
-    return json({ error: (e as Error).message }, 500)
+    return serverError(e)
   }
 })

@@ -6,6 +6,32 @@ export const cors = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
+// Browsers may only call these functions from the Arctiv website and dashboard (and local development).
+const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?arctiv\.ca$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/]
+
+/** Deno.serve with CORS restricted to Arctiv's own origins. */
+export function serve(handler: (req: Request) => Response | Promise<Response>) {
+  Deno.serve(async (req) => {
+    const res = await handler(req)
+    const origin = req.headers.get('origin') ?? ''
+    const headers = new Headers(res.headers)
+    headers.set('Access-Control-Allow-Origin', ALLOWED_ORIGINS.some((r) => r.test(origin)) ? origin : 'https://arctiv.ca')
+    headers.set('Vary', 'Origin')
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+  })
+}
+
+/** Log the real error for us; show the visitor a generic message. */
+export function serverError(e: unknown) {
+  console.error(e)
+  return json({ error: 'Something went wrong. Please try again, or call us.' }, 500)
+}
+
+/** The visitor's IP as seen by Supabase's edge (first X-Forwarded-For hop). */
+export function clientIp(req: Request) {
+  return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || null
+}
+
 export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 }

@@ -1,7 +1,7 @@
 // Staff-only: live status of the outside services (email, Stripe) and a "send test email" action.
 // Secrets are never returned, only whether they are set and whether they work.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
-import { admin, APP_URL, cors, json } from '../_shared/util.ts'
+import { admin, APP_URL, cors, json, serve } from '../_shared/util.ts'
 import { brandedEmail, sendMail, verifyMail } from '../_shared/email.ts'
 
 function friendly(e: unknown) {
@@ -41,7 +41,7 @@ async function stripeStatus() {
   }
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
     const db = admin()
