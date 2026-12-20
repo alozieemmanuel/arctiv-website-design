@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SectionLabel } from '@/components/SectionLabel'
 import { navigate } from '@/lib/utils'
+import { ShimmerImg } from '@/components/ShimmerImg'
 
 const CheckIcon = () => (
   <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4 flex-shrink-0">
@@ -104,7 +105,7 @@ export function WhyUsSection() {
             }}
           >
             <div className="rounded-2xl overflow-hidden shadow-2xl shadow-black/30">
-              <img
+              <ShimmerImg
                 src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=900&q=80"
                 alt="Certified restoration technician using moisture detection equipment"
                 className="w-full h-[480px] object-cover"

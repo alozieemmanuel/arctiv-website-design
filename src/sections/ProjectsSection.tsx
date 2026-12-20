@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SectionLabel } from '@/components/SectionLabel'
 import { navigate } from '@/lib/utils'
+import { ShimmerImg } from '@/components/ShimmerImg'
 
 type Category = 'All' | 'Water Damage' | 'Fire & Smoke' | 'Mould' | 'Repairs & Renovation' | 'Sewage Cleanup' | 'Flooding'
 
@@ -124,7 +125,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
         >
         {/* Image */}
         <div className="relative overflow-hidden" style={{ height: '240px' }}>
-          <img
+          <ShimmerImg
             src={project.image}
             alt={project.title}
             className="w-full h-full object-cover"

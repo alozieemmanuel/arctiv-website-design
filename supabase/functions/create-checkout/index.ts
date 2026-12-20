@@ -1,8 +1,8 @@
 // Public: creates a Stripe Checkout session for an invoice's balance.
 // The amount is always read from the database, never from the browser.
-import { admin, APP_URL, cors, json } from '../_shared/util.ts'
+import { admin, APP_URL, cors, json, serve, serverError } from '../_shared/util.ts'
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
     const key = Deno.env.get('STRIPE_SECRET_KEY')
@@ -51,6 +51,6 @@ Deno.serve(async (req) => {
     if (!res.ok) return json({ error: session.error?.message ?? 'Stripe error' }, 502)
     return json({ url: session.url })
   } catch (e) {
-    return json({ error: (e as Error).message }, 500)
+    return serverError(e)
   }
 })

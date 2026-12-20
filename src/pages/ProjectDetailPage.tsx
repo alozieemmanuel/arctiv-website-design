@@ -7,6 +7,8 @@ import { ScrollReveal } from '@/components/ScrollReveal'
 import { SectionLabel } from '@/components/SectionLabel'
 import { navigate } from '@/lib/utils'
 import { projects, catColors } from '@/data/projectsData'
+import { ShimmerImg } from '@/components/ShimmerImg'
+import { CountUp } from '@/components/CountUp'
 
 // ─── Lightbox ────────────────────────────────────────────────────────────────
 function Lightbox({
@@ -122,7 +124,7 @@ function MobileSlider({
             style={{ width: `${100 / images.length}%`, height: '100%' }}
             onClick={() => onOpen(i)}
           >
-            <img src={img} alt={`Project image ${i + 1}`} className="w-full h-full object-cover" />
+            <ShimmerImg src={img} alt={`Project image ${i + 1}`} className="w-full h-full object-cover" />
           </div>
         ))}
       </div>
@@ -216,7 +218,7 @@ function GalleryGrid({ images }: { images: string[] }) {
             style={{ height: '400px' }}
             onClick={() => open(0)}
           >
-            <img
+            <ShimmerImg
               src={main}
               alt="Project main"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
@@ -247,7 +249,7 @@ function GalleryGrid({ images }: { images: string[] }) {
                   style={{ height: '193px' }}
                   onClick={() => open(i + 1)}
                 >
-                  <img
+                  <ShimmerImg
                     src={img}
                     alt={`Project image ${i + 2}`}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
@@ -308,7 +310,7 @@ function StatPill({
       </div>
       <div>
         <p className="text-[11px] text-slate-400 uppercase tracking-wider leading-none mb-1">{label}</p>
-        <p className="text-sm font-semibold text-navy-900 leading-snug" style={{ letterSpacing: '-0.01em' }}>{value}</p>
+        <p className="text-sm font-semibold text-navy-900 leading-snug" style={{ letterSpacing: '-0.01em' }}>{label === 'Duration' ? <CountUp text={value} /> : value}</p>
       </div>
     </div>
   )
@@ -330,7 +332,7 @@ function RelatedCard({ project }: { project: (typeof projects)[0] }) {
       }}
     >
       <div className="relative overflow-hidden" style={{ height: '180px' }}>
-        <img
+        <ShimmerImg
           src={project.coverImage}
           alt={project.title}
           className="w-full h-full object-cover"

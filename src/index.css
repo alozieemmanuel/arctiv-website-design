@@ -72,3 +72,57 @@
     animation-delay: 300ms;
   }
 }
+
+/* ── Micro-interactions ─────────────────────────────────────────────────── */
+
+/* 1. Button squeeze: every copper call-to-action (and anything marked .press) gives a little when pressed */
+a[class*="bg-copper-500"],
+button[class*="bg-copper-500"],
+.press {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 200ms;
+}
+a[class*="bg-copper-500"]:active,
+button[class*="bg-copper-500"]:not(:disabled):active,
+.press:not(:disabled):active {
+  transform: scale(0.96);
+  transition-duration: 80ms;
+}
+
+/* 2. Loading shimmer: a soft moving sheen behind photos until they arrive */
+.shimmer {
+  background-color: #e9eef4;
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.65) 50%, rgba(255, 255, 255, 0) 70%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.3s ease-in-out infinite;
+}
+.shimmer.is-loaded {
+  animation: none;
+  background-image: none;
+}
+@keyframes shimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -130% 0; }
+}
+
+/* 10. "Fills like a glass": a gentle wave on top of the liquid in the process icons */
+.liquid-wave {
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  height: 10px;
+  top: -6px;
+  background: radial-gradient(circle at 10px -4px, transparent 9px, rgba(199, 123, 48, 0.22) 10px) 0 0 / 20px 10px repeat-x;
+  animation: liquid-wave 2.4s linear infinite;
+}
+@keyframes liquid-wave {
+  to { transform: translateX(20px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer, .liquid-wave { animation: none; }
+  a[class*="bg-copper-500"]:active,
+  button[class*="bg-copper-500"]:active,
+  .press:active { transform: none; }
+}

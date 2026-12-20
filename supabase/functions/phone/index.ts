@@ -3,7 +3,7 @@
 // keeps it in Supabase Vault, registers the webhook that feeds quo-webhook,
 // and sends texts. The key never leaves the server.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
-import { admin, cors, json, logActivity } from '../_shared/util.ts'
+import { admin, cors, json, logActivity, serve } from '../_shared/util.ts'
 
 const API = 'https://api.quo.com'
 const VERSION = '2026-03-30'
@@ -40,7 +40,7 @@ async function listNumbers(key: string) {
   return data.map((n) => ({ id: n.id, number: n.number ?? '', name: n.name ?? n.formattedNumber ?? null }))
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
     const db = admin()

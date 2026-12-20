@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion'
 import { useState, useEffect, useRef } from 'react'
 import { Phone } from 'lucide-react'
 import { ScrollReveal } from '@/components/ScrollReveal'
@@ -7,6 +8,7 @@ import { Footer } from '@/components/Footer'
 import { EmergencyFloat } from '@/components/EmergencyFloat'
 import { navigate } from '@/lib/utils'
 import { projects, catColors, type ProjectData, type ProjectCategory } from '@/data/projectsData'
+import { ShimmerImg } from '@/components/ShimmerImg'
 
 type Category = 'All' | ProjectCategory
 
@@ -54,7 +56,7 @@ function ProjectCard({ project, index }: { project: ProjectData; index: number }
       >
         {/* Image */}
         <div className="relative overflow-hidden" style={{ height: '200px' }}>
-          <img
+          <ShimmerImg
             src={project.coverImage}
             alt={project.title}
             className="w-full h-full object-cover"
@@ -197,14 +199,23 @@ export function ProjectsPage() {
               <button
                 key={cat}
                 onClick={() => setActive(cat)}
-                className="text-xs font-medium px-4 py-2 rounded-lg transition-all duration-200"
-                style={
-                  active === cat
-                    ? { background: 'rgba(11,31,58,0.9)', color: 'white', border: '1px solid transparent' }
-                    : { background: 'rgba(11,31,58,0.04)', color: 'rgba(11,31,58,0.5)', border: '1px solid rgba(11,31,58,0.1)' }
-                }
+                className="press relative text-xs font-medium px-4 py-2 rounded-lg transition-colors duration-200"
+                style={{
+                  color: active === cat ? 'white' : 'rgba(11,31,58,0.5)',
+                  background: active === cat ? 'transparent' : 'rgba(11,31,58,0.04)',
+                  border: '1px solid ' + (active === cat ? 'transparent' : 'rgba(11,31,58,0.1)'),
+                }}
               >
-                {cat}
+                {/* 6. Sliding tabs: the dark pill glides to the chosen filter */}
+                {active === cat && (
+                  <motion.span
+                    layoutId="project-filter-pill"
+                    className="absolute inset-0 rounded-lg"
+                    style={{ background: 'rgba(11,31,58,0.9)' }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span className="relative">{cat}</span>
               </button>
             ))}
           </div>
