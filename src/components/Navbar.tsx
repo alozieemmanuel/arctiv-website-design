@@ -92,7 +92,7 @@ export function Navbar() {
       <motion.header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
           isScrolled
-            ? 'bg-white/97 backdrop-blur-md shadow-[0_1px_0_0_rgba(0,0,0,0.06)]'
+            ? 'bg-white shadow-[0_1px_0_0_rgba(0,0,0,0.08)]'
             : 'bg-transparent'
         }`}
         initial={{ y: -100 }}

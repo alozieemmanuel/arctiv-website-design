@@ -262,9 +262,9 @@ export function ContactPage() {
                         <label className={labelCls}>Urgency Level</label>
                         <div className="grid grid-cols-3 gap-2">
                           {([
-                            { label: 'Emergency', sub: 'Need help now', color: 'text-red-600', activeBg: 'bg-red-500/8 border-red-400' },
-                            { label: 'Urgent', sub: 'Within today', color: 'text-orange-600', activeBg: 'bg-orange-500/8 border-orange-400' },
-                            { label: 'Quote', sub: 'No rush', color: 'text-slate-600', activeBg: 'bg-copper-500/8 border-copper-400' },
+                            { label: 'Emergency', sub: 'Need help now', color: 'text-red-600', activeBg: 'bg-red-500/10 border-red-400' },
+                            { label: 'Urgent', sub: 'Within today', color: 'text-orange-600', activeBg: 'bg-orange-500/10 border-orange-400' },
+                            { label: 'Quote', sub: 'No rush', color: 'text-slate-600', activeBg: 'bg-copper-500/10 border-copper-400' },
                           ] as const).map((u) => (
                             <button
                               key={u.label}
