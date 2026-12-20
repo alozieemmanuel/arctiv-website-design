@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Phone, Mail, MapPin, Clock, CheckCircle2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Phone, Mail, MapPin, Clock, CheckCircle2, Check, Send } from 'lucide-react'
+import { CountUp } from '@/components/CountUp'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import { SectionLabel } from '@/components/SectionLabel'
 import { Navbar } from '@/components/Navbar'
@@ -38,6 +40,32 @@ const HUB_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefine
 // ── Google Apps Script backup (Google Sheet log) ─────────────────────────────
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby2_BL2jovHArAR77WrHErdVs0EQGU_2rFiM6uAjcBnY3gXWTYmMCyZq5ppOD3qDsWN/exec'
 
+// 5. Instant form tick: a small check pops in as soon as a field is filled in correctly
+const isValid = {
+  name: (v: string) => v.trim().length >= 2,
+  email: (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v.trim()),
+  phone: (v: string) => v.replace(/\D/g, '').length >= 10,
+}
+
+function FieldTick({ show }: { show: boolean }) {
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.span
+          className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center pointer-events-none"
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+          aria-hidden="true"
+        >
+          <Check className="w-3 h-3" strokeWidth={3} />
+        </motion.span>
+      )}
+    </AnimatePresence>
+  )
+}
+
 export function ContactPage() {
   const [formData, setFormData] = useState({
     name: '', email: '', phone: '', service: '', urgency: '', message: '',
@@ -45,6 +73,7 @@ export function ContactPage() {
   const [website, setWebsite] = useState('') // honeypot — real visitors never see or fill this
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
 
   const handleChange = (
@@ -87,7 +116,11 @@ export function ContactPage() {
     try {
       const results = await Promise.allSettled([hub, sheet])
       if (results[0].status === 'rejected') console.warn('Arctiv Hub inquiry failed; sent to backup sheet', results[0].reason)
-      if (results.some((r) => r.status === 'fulfilled')) setSubmitted(true)
+      if (results.some((r) => r.status === 'fulfilled')) {
+        // 9. Send to sent: the button turns into a green "Sent" tick before the thank-you message
+        setSent(true)
+        setTimeout(() => { setSubmitted(true); setSent(false) }, 1100)
+      }
       else throw new Error('All channels failed')
     } catch {
       setError('Something went wrong. Please call us directly at +1 (437) 476 2407.')
@@ -200,26 +233,32 @@ export function ContactPage() {
                       <div className="grid md:grid-cols-2 gap-4">
                         <div>
                           <label className={labelCls}>Full Name <span className="text-copper-500">*</span></label>
-                          <input
-                            name="name"
-                            value={formData.name}
-                            onChange={handleChange}
-                            placeholder="Jane Smith"
-                            className={inputCls}
-                            required
-                          />
+                          <div className="relative">
+                            <input
+                              name="name"
+                              value={formData.name}
+                              onChange={handleChange}
+                              placeholder="Jane Smith"
+                              className={inputCls + ' pr-10'}
+                              required
+                            />
+                            <FieldTick show={isValid.name(formData.name)} />
+                          </div>
                         </div>
                         <div>
                           <label className={labelCls}>Email Address <span className="text-copper-500">*</span></label>
-                          <input
-                            name="email"
-                            type="email"
-                            value={formData.email}
-                            onChange={handleChange}
-                            placeholder="jane@email.com"
-                            className={inputCls}
-                            required
-                          />
+                          <div className="relative">
+                            <input
+                              name="email"
+                              type="email"
+                              value={formData.email}
+                              onChange={handleChange}
+                              placeholder="jane@email.com"
+                              className={inputCls + ' pr-10'}
+                              required
+                            />
+                            <FieldTick show={isValid.email(formData.email)} />
+                          </div>
                         </div>
                       </div>
 
@@ -227,14 +266,17 @@ export function ContactPage() {
                       <div className="grid md:grid-cols-2 gap-4">
                         <div>
                           <label className={labelCls}>Phone Number</label>
-                          <input
-                            name="phone"
-                            type="tel"
-                            value={formData.phone}
-                            onChange={handleChange}
-                            placeholder="(416) 000-0000"
-                            className={inputCls}
-                          />
+                          <div className="relative">
+                            <input
+                              name="phone"
+                              type="tel"
+                              value={formData.phone}
+                              onChange={handleChange}
+                              placeholder="(416) 000-0000"
+                              className={inputCls + ' pr-10'}
+                            />
+                            <FieldTick show={isValid.phone(formData.phone)} />
+                          </div>
                         </div>
                         <div className="relative">
                           <label className={labelCls}>Service Needed</label>
@@ -258,7 +300,7 @@ export function ContactPage() {
                       </div>
 
                       {/* Urgency */}
-                      <div className='hidden lg:block'>
+                      <div className='hidden md:block'>
                         <label className={labelCls}>Urgency Level</label>
                         <div className="grid grid-cols-3 gap-2">
                           {([
@@ -270,16 +312,22 @@ export function ContactPage() {
                               key={u.label}
                               type="button"
                               onClick={() => setFormData((p) => ({ ...p, urgency: u.label }))}
-                              className={`py-3 px-2 rounded-lg transition-all duration-200 text-center border ${
-                                formData.urgency === u.label
-                                  ? `${u.activeBg} border-2`
-                                  : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                              className={`press relative py-3 px-2 rounded-lg transition-colors duration-200 text-center border ${
+                                formData.urgency === u.label ? 'border-transparent' : 'bg-slate-50 border-slate-200 hover:border-slate-300'
                               }`}
                             >
-                              <p className={`text-xs font-semibold ${formData.urgency === u.label ? u.color : 'text-slate-600'}`}>
+                              {/* 6. Sliding tabs: the highlight glides to the chosen urgency */}
+                              {formData.urgency === u.label && (
+                                <motion.span
+                                  layoutId="urgency-pill"
+                                  className={`absolute inset-0 rounded-lg border-2 ${u.activeBg}`}
+                                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                                />
+                              )}
+                              <p className={`relative text-xs font-semibold ${formData.urgency === u.label ? u.color : 'text-slate-600'}`}>
                                 {u.label}
                               </p>
-                              <p className="text-[10px] text-slate-400 mt-0.5">{u.sub}</p>
+                              <p className="relative text-[10px] text-slate-400 mt-0.5">{u.sub}</p>
                             </button>
                           ))}
                         </div>
@@ -322,21 +370,32 @@ export function ContactPage() {
                         <p className="text-red-500 text-xs text-center">{error}</p>
                       )}
 
-                      <button
+                      <motion.button
                         type="submit"
-                        disabled={loading}
-                        className="w-full bg-copper-500 hover:bg-copper-400 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-lg text-sm transition-all duration-200 flex items-center justify-center gap-2"
+                        disabled={loading || sent}
+                        animate={{ backgroundColor: sent ? '#059669' : '#C77B30' }}
+                        transition={{ duration: 0.3 }}
+                        className="press w-full hover:brightness-110 disabled:cursor-default text-white font-semibold py-3.5 rounded-lg text-sm flex items-center justify-center gap-2 overflow-hidden"
                       >
-                        {loading ? (
-                          <>
-                            <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                            </svg>
-                            Sending...
-                          </>
-                        ) : 'Send Message'}
-                      </button>
+                        <AnimatePresence mode="wait" initial={false}>
+                          {sent ? (
+                            <motion.span key="sent" className="flex items-center gap-2" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }}>
+                              <Check className="w-4 h-4" strokeWidth={3} /> Sent
+                            </motion.span>
+                          ) : loading ? (
+                            <motion.span key="sending" className="flex items-center gap-2" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+                              <motion.span animate={{ x: [0, 4, 0], y: [0, -4, 0] }} transition={{ duration: 0.7, repeat: Infinity }}>
+                                <Send className="w-4 h-4" />
+                              </motion.span>
+                              Sending...
+                            </motion.span>
+                          ) : (
+                            <motion.span key="idle" className="flex items-center gap-2" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+                              Send Message
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </motion.button>
 
                       <p className="text-slate-400 text-[10px] text-center">
                         For emergencies, always call{' '}
@@ -371,7 +430,7 @@ export function ContactPage() {
                             {item.value}
                           </a>
                         ) : (
-                          <p className="text-navy-900 text-sm font-medium">{item.value}</p>
+                          <p className="text-navy-900 text-sm font-medium"><CountUp text={item.value} /></p>
                         )}
                         <p className="text-slate-400 text-xs mt-0.5">{item.sub}</p>
                       </div>

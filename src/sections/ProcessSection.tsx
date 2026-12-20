@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { motion, useScroll, useSpring } from 'framer-motion'
 import { SectionLabel } from '@/components/SectionLabel'
 
 interface Step {
@@ -107,10 +108,20 @@ function StepCard({ step, index }: { step: Step; index: number }) {
         {/* Icon row */}
         <div className="flex items-center justify-between">
           <div
-            className="w-14 h-14 rounded-xl flex items-center justify-center"
+            className="relative w-14 h-14 rounded-xl flex items-center justify-center overflow-hidden"
             style={{ background: 'rgba(184,115,51,0.06)', border: '1px solid rgba(184,115,51,0.15)' }}
           >
-            {step.icon}
+            {/* 10. Fills like a glass: copper "water" rises in each step's icon, one step after another */}
+            <motion.div
+              className="absolute inset-x-0 bottom-0"
+              style={{ background: 'rgba(199,123,48,0.22)' }}
+              initial={{ height: '0%' }}
+              animate={{ height: visible ? '100%' : '0%' }}
+              transition={{ duration: 1.4, delay: 0.35 + index * 0.35, ease: [0.33, 1, 0.68, 1] }}
+            >
+              <span className="liquid-wave" />
+            </motion.div>
+            <span className="relative">{step.icon}</span>
           </div>
           <span
             className="text-xs font-mono font-semibold tabular-nums"
@@ -137,6 +148,10 @@ export function ProcessSection() {
   const [headerVisible, setHeaderVisible] = useState(false)
   const [lineVisible, setLineVisible] = useState(false)
   const headerRef = useRef<HTMLDivElement>(null)
+  const stepsRef = useRef<HTMLDivElement>(null)
+  // The connector line follows the scroll: it fills as the steps move up the screen
+  const { scrollYProgress } = useScroll({ target: stepsRef, offset: ['start 0.85', 'start 0.35'] })
+  const lineProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 24 })
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -183,19 +198,19 @@ export function ProcessSection() {
         {/* Connector line (desktop only) */}
         <div className="hidden lg:block relative mb-[-1px]">
           <div className="absolute top-0 left-[calc(12.5%+28px)] right-[calc(12.5%+28px)] h-px overflow-hidden">
-            <div
+            <motion.div
               style={{
                 height: '100%',
                 background: 'linear-gradient(90deg, transparent, rgba(184,115,51,0.4) 20%, rgba(184,115,51,0.6) 50%, rgba(184,115,51,0.4) 80%, transparent)',
-                width: lineVisible ? '100%' : '0%',
-                transition: 'width 1200ms cubic-bezier(0.4, 0, 0.2, 1) 300ms',
+                scaleX: lineVisible ? lineProgress : 0,
+                transformOrigin: 'left',
               }}
             />
           </div>
         </div>
 
         {/* Steps grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 pt-6 mb-16">
+        <div ref={stepsRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 pt-6 mb-16">
           {steps.map((step, i) => (
             <StepCard key={step.number} step={step} index={i} />
           ))}
