@@ -19,7 +19,7 @@ export function PublicShell({ company, children }: { company?: Partial<PublicCom
         </div>
       </header>
       <main className="max-w-[1180px] mx-auto px-3 sm:px-6 py-6 sm:py-8 print:p-0">{children}</main>
-      <footer className="no-print text-center text-2xs text-ink-400 pb-8">© {new Date().getFullYear()} {company?.company_name ?? 'Arctiv'} · Emergency Restoration, Reconstruction & Renovation · Greater Toronto Area</footer>
+      <footer className="no-print text-center text-2xs text-ink-400 px-5 pb-8 leading-relaxed">© {new Date().getFullYear()} {company?.company_name ?? 'Arctiv'} · Emergency Restoration, Reconstruction & Renovation · Greater Toronto Area</footer>
     </div>
   )
 }

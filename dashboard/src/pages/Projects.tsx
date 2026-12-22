@@ -52,7 +52,7 @@ export function Projects() {
           <Empty icon={<HardHat className="w-5 h-5" />} title="No projects" description="Create a project to group the claim, documents and invoices for a job." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead><tr><th className="th">Job</th><th className="th">Client</th><th className="th hidden lg:table-cell">Loss</th><th className="th hidden md:table-cell">Claim</th><th className="th">Status</th><th className="th text-right">Billed</th></tr></thead>
               <tbody>
                 {rows.map((p) => (

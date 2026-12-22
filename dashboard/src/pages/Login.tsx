@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowRight, Mail, Lock, FlaskConical, Eye, EyeOff, MailCheck, X } from 'lucide-react'
+import { ArrowRight, Mail, Lock, FlaskConical, Eye, EyeOff, MailCheck, X, ShieldCheck } from 'lucide-react'
 import { Button, Field, Input } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 import { appUrl, asset, supabase, isDemo } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth'
+import { IDLE_MINUTES, takeSignOutReason } from '@/lib/idle'
 
 export function Login() {
   const { session } = useAuth()
@@ -16,6 +17,7 @@ export function Login() {
   const [busy, setBusy] = useState(false)
   const [showPw, setShowPw] = useState(false)
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null)
+  const [timedOut, setTimedOut] = useState(() => takeSignOutReason() === 'idle')
   const switchMode = (m: typeof mode) => { setMode(m); setNotice(null) }
   if (isDemo) return <Navigate to="/" replace />
   if (session) return <Navigate to="/" replace />
@@ -99,6 +101,16 @@ export function Login() {
           <Logo className="mb-10 lg:hidden" />
           <h2 className="h-display text-[22px] font-bold text-ink-900">{mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset password' : 'Welcome back'}</h2>
           <p className="text-sm text-ink-500 mt-1 mb-7">{mode === 'signup' ? 'Team members with an @arctiv.ca email are approved automatically.' : 'Sign in to Arctiv Hub.'}</p>
+          {timedOut && !notice && (
+            <div role="status" className="mb-5 flex gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 motion-safe:animate-fade-in">
+              <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-amber-900">You were signed out</p>
+                <p className="text-xs text-amber-800/80 mt-0.5 leading-relaxed">For security, Arctiv Hub signs you out after {IDLE_MINUTES} minutes without activity. Sign in again to continue.</p>
+              </div>
+              <button type="button" aria-label="Dismiss" className="text-amber-700/60 hover:text-amber-900 self-start" onClick={() => setTimedOut(false)}><X className="w-3.5 h-3.5" /></button>
+            </div>
+          )}
           {notice && (
             <div role="status" className="mb-5 flex gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 motion-safe:animate-fade-in">
               <MailCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />

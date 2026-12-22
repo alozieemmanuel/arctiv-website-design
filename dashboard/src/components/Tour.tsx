@@ -33,7 +33,7 @@ export const TOUR_STEPS: TourStep[] = [
   { target: 'sec-documents', sidebar: true, icon: BadgeCheck, title: 'Signed documents', body: 'Get a Work Authorization signed before work starts, and a Certificate of Satisfaction and Direction of Payment when the job is done. Clients sign online from any phone.' },
   { target: 'create', place: 'bottom', icon: Plus, title: 'Create anything', body: 'The fastest way to start: a new invoice, estimate, work authorization, certificate, client or project, from any page.' },
   { target: 'notifications', place: 'bottom', icon: Bell, title: 'Notifications', body: 'See the moment a client opens a document, signs it, approves an estimate or pays an invoice. New website inquiries show up here too.' },
-  { target: 'sec-system', sidebar: true, icon: Settings, title: 'Reports & settings', body: 'Reports show money owed, profit by type of work and where your jobs come from. Settings hold company details, payments, email, automations, your team and the phone line. The Website link opens arctiv.ca.' },
+  { target: 'sec-system', sidebar: true, icon: Settings, title: 'Reports & settings', body: 'Reports show money owed, profit by type of work and where your jobs come from. Settings hold company details, payments, email, automations, your team and the phone line.' },
   { target: 'user-card', sidebar: true, place: 'right', icon: UserRound, title: 'Your account', body: 'Your name and role. Use this button to sign out when you are done, especially on a shared computer.' },
   { target: 'tour-button', place: 'bottom', icon: Check, title: 'You’re all set', body: 'You can replay this tour any time from this button. Start by creating a client, or open the Create menu.' },
 ]

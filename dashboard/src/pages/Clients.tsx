@@ -55,7 +55,7 @@ export function Clients() {
           <Empty icon={<Users className="w-5 h-5" />} title="No clients yet" description="Add a client or convert a website inquiry." action={<Button variant="primary" onClick={() => setOpen(true)}>New client</Button>} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead><tr><th className="th">Client</th><th className="th">Type</th><th className="th hidden md:table-cell">Contact</th><th className="th text-right">Jobs</th><th className="th text-right">Billed</th><th className="th text-right">Balance</th></tr></thead>
               <tbody>
                 {rows.map((c) => {

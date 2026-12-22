@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Inbox, Users, HardHat, FileText, Receipt, CreditCard, ClipboardSignature, BadgeCheck, Settings,
-  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, Globe, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, CalendarDays, Banknote, BookOpen, Timer, Fan, BarChart3, Phone, type LucideIcon,
+  Plus, Bell, LogOut, Menu, X, ChevronDown, FlaskConical, CheckCheck, Wallet, PenLine, MailOpen, Inbox as InboxIcon, CircleHelp, CalendarDays, Banknote, BookOpen, Timer, Fan, BarChart3, Phone, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { roleLabel } from '@/lib/roles'
@@ -15,6 +15,8 @@ import { resetDemo } from '@/lib/demo'
 import { ago } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { IncomingCallWatcher } from '@/pages/Calls'
+import { IdleGuard } from './IdleGuard'
+import { NotifyPrompt } from './NotifyPrompt'
 
 export function Layout() {
   return (
@@ -46,6 +48,8 @@ function Shell() {
           <Outlet />
         </main>
         <IncomingCallWatcher />
+        <NotifyPrompt />
+        <IdleGuard />
       </div>
     </div>
   )
@@ -61,7 +65,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const missedCalls = calls.filter((c) => c.direction === 'incoming' && ['missed', 'unanswered', 'no-answer', 'abandoned'].includes(c.status) && !c.notes && Date.now() - new Date(c.started_at).getTime() < 2 * 86400000).length
   const onClock = entries.filter((t) => !t.clock_out).length
 
-  const sections: { title?: string; tour?: string; items: { to: string; label: string; icon: typeof Inbox; count?: number; end?: boolean; external?: boolean; tour?: string }[] }[] = [
+  const sections: { title?: string; tour?: string; items: { to: string; label: string; icon: typeof Inbox; count?: number; end?: boolean; tour?: string }[] }[] = [
     { items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard, end: true, tour: 'nav-overview' },
       { to: '/inquiries', label: 'Inquiries', icon: Inbox, count: newCount, tour: 'nav-inquiries' },
@@ -90,7 +94,6 @@ function Sidebar({ onClose }: { onClose: () => void }) {
     { title: 'System', tour: 'sec-system', items: [
       { to: '/reports', label: 'Reports', icon: BarChart3 },
       { to: '/settings', label: 'Settings', icon: Settings },
-      { to: 'https://arctiv.ca', label: 'Website', icon: Globe, external: true },
     ] },
   ]
 
@@ -105,12 +108,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
           <div key={i} data-tour={s.tour}>
             {s.title && <div className="px-2.5 mb-1 text-2xs font-semibold uppercase tracking-[0.09em] text-ink-400">{s.title}</div>}
             <div className="space-y-0.5">
-              {s.items.map((it) => it.external ? (
-                <a key={it.to} href={it.to} target="_blank" rel="noreferrer" className="nav-link" data-tour={it.tour}>
-                  <it.icon className="w-4 h-4 text-ink-400" strokeWidth={1.9} />
-                  <span className="flex-1">{it.label}</span>
-                </a>
-              ) : (
+              {s.items.map((it) => (
                 <NavLink key={it.to} to={it.to} end={it.end} data-tour={it.tour} className={({ isActive }) => cn('nav-link', isActive && 'active')}>
                   <it.icon className="w-4 h-4 text-ink-400" strokeWidth={1.9} />
                   <span className="flex-1">{it.label}</span>

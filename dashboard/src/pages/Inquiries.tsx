@@ -55,7 +55,7 @@ export function Inquiries() {
           <Empty icon={<Inbox className="w-5 h-5" />} title="No inquiries here" description="New website inquiries appear instantly. You'll also get an email at contact@arctiv.ca." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead>
                 <tr>
                   <th className="th">Contact</th>

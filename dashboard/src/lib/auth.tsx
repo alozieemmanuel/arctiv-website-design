@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/supabase-js'
 import { appUrl, supabase, isDemo } from './supabase'
 import type { Staff } from './types'
+import { idleExpired, idleSignOut, markActive } from './idle'
 
 interface AuthState {
   ready: boolean
@@ -29,6 +30,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return
     supabase.auth.getSession().then(async ({ data }) => {
+      // Coming back after the inactivity limit (browser closed, laptop asleep): sign in again
+      if (data.session && idleExpired()) {
+        await idleSignOut()
+        setReady(true)
+        return
+      }
+      if (data.session) markActive(true)
       setSession(data.session)
       await loadStaff(data.session)
       setReady(true)
@@ -36,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       // A password-reset link signs the person in: send them to choose a new password
       if (e === 'PASSWORD_RECOVERY' && !location.pathname.endsWith('/welcome')) location.replace(appUrl('/welcome?reset=1'))
+      if (e === 'SIGNED_IN' && !idleExpired()) markActive(true)
       setSession(s)
       loadStaff(s)
     })

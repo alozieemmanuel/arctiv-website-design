@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, Zap, AlertTriangle, UserPlus, ShieldCheck, Check } from 'lucide-react'
+import { Building2, CreditCard, FileSignature, Mail, Users, Plug, CheckCircle2, CircleDashed, Save, Send, RefreshCw, Zap, AlertTriangle, Bell, UserPlus, ShieldCheck, Check } from 'lucide-react'
 import { AmountInput, Avatar, Badge, Button, Card, ComboInput, Field, Input, Modal, PageHeader, PhoneInput, Select, Switch, Textarea, formatPostal } from '@/components/ui'
 import { Confirm } from '@/components/dialogs'
 import { ROLES, RANK, canManage, grantableRoles, isAdminRole, roleLabel, type Role } from '@/lib/roles'
@@ -13,6 +13,7 @@ import type { Company, Staff } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { AutomationSettings } from '@/components/AutomationSettings'
 import { PhoneIntegration } from '@/components/PhoneIntegration'
+import { NotificationSettings } from '@/components/NotificationSettings'
 import { GTA_CITIES, PROVINCES, ago } from '@/lib/format'
 
 const TABS = [
@@ -21,6 +22,7 @@ const TABS = [
   { id: 'documents', label: 'Documents', icon: FileSignature },
   { id: 'email', label: 'Email & reminders', icon: Mail },
   { id: 'automations', label: 'Automations', icon: Zap },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'team', label: 'Team', icon: Users },
   { id: 'integrations', label: 'Integrations', icon: Plug },
 ] as const
@@ -56,22 +58,46 @@ export function Settings() {
       setBusy(false)
     }
   }
-  const saveBtn = tab !== 'team' && tab !== 'integrations' && <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} loading={busy} onClick={save} disabled={!isAdmin}>Save changes</Button>
+  const personal = tab === 'notifications'
+  const saveBtn = tab !== 'team' && tab !== 'integrations' && !personal && <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} loading={busy} onClick={save} disabled={!isAdmin}>Save changes</Button>
 
   return (
     <>
       <PageHeader title="Settings" subtitle="Company profile, payments, documents and team." actions={saveBtn} />
       <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-6 items-start">
-        <nav className="flex lg:flex-col gap-0.5 overflow-x-auto">
-          {TABS.map((t) => (
-            <button key={t.id} onClick={() => setParams({ tab: t.id })} className={cn('nav-link whitespace-nowrap', tab === t.id && 'active')}>
-              <t.icon className="w-4 h-4 text-ink-400" />
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        <div className="space-y-4 max-w-3xl">
-          {!isAdmin && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Only owners, super admins and admins can change settings.</p>}
+        {/* Phones: a row of icons; only the open section is named. Desktop: the full list. */}
+        <div className="lg:sticky lg:top-20">
+          <nav aria-label="Settings sections" className="grid grid-cols-8 gap-1 p-1 rounded-xl bg-ink-50 border border-ink-150 sm:flex sm:w-fit lg:flex-col lg:w-auto lg:p-0 lg:gap-0.5 lg:bg-transparent lg:border-0">
+            {TABS.map((t) => {
+              const on = tab === t.id
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setParams({ tab: t.id })}
+                  aria-label={t.label}
+                  aria-current={on ? 'page' : undefined}
+                  title={t.label}
+                  className={cn(
+                    'h-10 flex items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-200 lg:h-9 lg:justify-start lg:px-3',
+                    on
+                      ? 'bg-white text-copper-600 shadow-sm ring-1 ring-ink-150 sm:px-3.5 lg:ring-0 lg:shadow-none lg:bg-copper-50/70'
+                      : 'text-ink-500 hover:text-ink-900 hover:bg-white sm:w-10 lg:w-auto lg:hover:bg-ink-50',
+                  )}
+                >
+                  <t.icon className={cn('w-[18px] h-[18px] lg:w-4 lg:h-4 shrink-0', on ? 'text-copper-600' : 'text-ink-400')} />
+                  <span className={on ? 'hidden sm:inline' : 'hidden lg:inline'}>{t.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+          {(() => {
+            const cur = TABS.find((t) => t.id === tab) ?? TABS[0]
+            return <p className="sm:hidden mt-3 text-sm font-semibold text-ink-900 flex items-center gap-2"><cur.icon className="w-4 h-4 text-copper-600" />{cur.label}</p>
+          })()}
+        </div>
+        <div className="space-y-4 max-w-3xl min-w-0">
+          {tab === 'notifications' && <NotificationSettings />}
+          {!isAdmin && !personal && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Only owners, super admins and admins can change settings.</p>}
           {tab === 'company' && (
             <Card className="p-5">
               <h3 className="text-sm font-semibold">Company profile</h3>
@@ -236,7 +262,7 @@ function Team() {
           {canInvite && <Button variant="primary" size="sm" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setInviting(true)}>Invite member</Button>}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="table-cards w-full">
             <thead><tr><th className="th">Member</th><th className="th">Role</th><th className="th">Status</th><th className="th text-right">Actions</th></tr></thead>
             <tbody>
               {sorted.map((s) => {

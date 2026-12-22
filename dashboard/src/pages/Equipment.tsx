@@ -72,7 +72,7 @@ export function EquipmentPage() {
           <Empty icon={<Fan className="w-5 h-5" />} title={items.length ? 'Nothing here' : 'No equipment yet'} description="Add each unit with its asset tag so the crew can log where it goes." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px]">
+            <table className="table-cards w-full min-w-[760px]">
               <thead><tr><th className="th">Unit</th><th className="th">Status</th><th className="th">Where</th><th className="th text-right">Days</th><th className="th text-right">Day rate</th><th className="th"></th></tr></thead>
               <tbody>
                 {rows.map((e) => {
