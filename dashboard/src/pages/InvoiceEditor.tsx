@@ -290,7 +290,7 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px]">
+              <table className="items-stack w-full min-w-[640px]">
                 <thead>
                   <tr>
                     <th className="th w-6 pl-3 pr-0" />
@@ -315,11 +315,11 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
                         }} placeholder="Type or pick a service" className={cn('font-medium', showErr && idx === 0 && !f.items.some((i) => i.description.trim()) && 'border-red-300 bg-red-50/30')} />
                         {(expanded[it.id] || it.details) && <Textarea rows={2} value={it.details ?? ''} onChange={(e) => setItem(idx, { details: e.target.value })} placeholder="Additional details (shown under the item)" className="mt-1.5 text-xs" />}
                       </td>
-                      <td className="px-1 py-2"><AmountInput prefix="" fixed={false} value={it.qty} onValue={(n) => setItem(idx, { qty: n ?? 0 })} /></td>
-                      <td className="px-1 py-2"><ComboInput listId="units" options={UNITS} value={it.unit ?? ''} onChange={(e) => setItem(idx, { unit: e.target.value })} placeholder="ea" /></td>
-                      <td className="px-1 py-2"><AmountInput value={it.rate} onValue={(n) => setItem(idx, { rate: n ?? 0 })} /></td>
-                      <td className="px-1 py-2 text-center pt-3.5"><div className="inline-block"><Checkbox checked={it.taxable !== false} onChange={(v) => setItem(idx, { taxable: v })} label="" /></div></td>
-                      <td className="px-3 py-2 pt-[15px] text-right text-sm num font-semibold text-ink-900">{money(lineTotal(it))}</td>
+                      <td data-label="Qty" className="px-1 py-2"><AmountInput prefix="" fixed={false} value={it.qty} onValue={(n) => setItem(idx, { qty: n ?? 0 })} /></td>
+                      <td data-label="Unit" className="px-1 py-2"><ComboInput listId="units" options={UNITS} value={it.unit ?? ''} onChange={(e) => setItem(idx, { unit: e.target.value })} placeholder="ea" /></td>
+                      <td data-label="Rate" className="px-1 py-2"><AmountInput value={it.rate} onValue={(n) => setItem(idx, { rate: n ?? 0 })} /></td>
+                      <td data-label="Tax" className="px-1 py-2 text-center pt-3.5"><div className="inline-block"><Checkbox checked={it.taxable !== false} onChange={(v) => setItem(idx, { taxable: v })} label="" /></div></td>
+                      <td data-label="Amount" className="px-3 py-2 pt-[15px] text-right text-sm num font-semibold text-ink-900">{money(lineTotal(it))}</td>
                       <td className="pr-2 py-2">
                         <div className="flex opacity-40 group-hover:opacity-100 transition">
                           <IconButton label="Details" className="w-7 h-7" onClick={() => setExpanded((e) => ({ ...e, [it.id]: !e[it.id] }))}>{expanded[it.id] ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}</IconButton>

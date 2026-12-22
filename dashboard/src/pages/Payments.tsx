@@ -47,7 +47,7 @@ export function Payments() {
           <Empty icon={<CreditCard className="w-5 h-5" />} title="No payments yet" description="Online card payments are recorded automatically. Record e-Transfers and cheques from an invoice." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead><tr><th className="th">Date</th><th className="th">Invoice</th><th className="th">Client</th><th className="th">Method</th><th className="th hidden md:table-cell">Reference</th><th className="th text-right">Amount</th></tr></thead>
               <tbody>
                 {rows.map((p) => {

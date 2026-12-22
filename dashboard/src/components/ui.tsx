@@ -360,7 +360,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode; count?: number }[] }) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-0.5 bg-ink-100/80 rounded-lg">
+    <div className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-0.5 p-0.5 bg-ink-100/80 rounded-lg">
       {items.map((it) => (
         <button
           key={it.value}

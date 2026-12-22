@@ -73,7 +73,7 @@ export function PriceBook() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px]">
+            <table className="table-cards w-full min-w-[720px]">
               <thead>
                 <tr className="text-left">
                   <th className="th">Item</th>

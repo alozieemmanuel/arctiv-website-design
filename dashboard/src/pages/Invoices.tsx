@@ -70,7 +70,7 @@ export function InvoiceList({ kind }: { kind: 'invoice' | 'estimate' }) {
           <Empty icon={isEst ? <FileText className="w-5 h-5" /> : <Receipt className="w-5 h-5" />} title={`No ${isEst ? 'estimates' : 'invoices'} here`} action={<Button variant="primary" onClick={() => nav(isEst ? '/estimates/new' : '/invoices/new')}>Create one</Button>} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead>
                 <tr>
                   <th className="th">Number</th>
@@ -91,13 +91,13 @@ export function InvoiceList({ kind }: { kind: 'invoice' | 'estimate' }) {
                       <td className="td font-medium text-ink-900">{i.number}</td>
                       <td className="td"><div className="text-ink-800">{i.bill_to?.name || '—'}</div><div className="text-xs text-ink-400">{i.bill_to?.email}</div></td>
                       <td className="td hidden lg:table-cell text-ink-500 text-xs">{job(i.project_id)?.job_number ?? '—'}</td>
-                      <td className="td text-ink-500 whitespace-nowrap">{fmtDate(i.issue_date)}</td>
-                      <td className={cn('td whitespace-nowrap', st === 'overdue' ? 'text-red-600 font-medium' : 'text-ink-500')}>
+                      <td data-label={isEst ? 'Date' : 'Issued'} className="td text-ink-500 whitespace-nowrap">{fmtDate(i.issue_date)}</td>
+                      <td data-label={isEst ? 'Valid until' : 'Due'} className={cn('td whitespace-nowrap', st === 'overdue' ? 'text-red-600 font-medium' : 'text-ink-500')}>
                         {fmtDate(i.due_date)}
                         {st === 'overdue' && <span className="block text-2xs">{daysOverdue(i)}d late</span>}
                       </td>
                       <td className="td"><StatusBadge status={st} /></td>
-                      <td className="td text-right num">{money(i.total)}</td>
+                      <td data-label={isEst ? undefined : 'Total'} className="td text-right num">{money(i.total)}</td>
                       {!isEst && <td className="td text-right num font-semibold text-ink-900">{money(i.balance)}</td>}
                     </tr>
                   )

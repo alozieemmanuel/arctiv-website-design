@@ -69,12 +69,12 @@ export function TimeClock() {
       <Card className="mb-4">
         <CardHeader title="Who's on the clock" subtitle={`${onClock} of ${active.length} crew on the clock now`} />
         {active.length === 0 ? <Empty icon={<Timer className="w-5 h-5" />} title="No crew yet" description="Add your crew on the Schedule page (Crew button), then they can clock in here." /> : (
-          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2 px-4 pb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 px-4 pb-4">
             {active.map((c) => {
               const t = open(c.id)
               const p = proj(t?.project_id)
               return (
-                <div key={c.id} className={cn('flex items-center gap-3 rounded-xl border p-3', t ? 'border-emerald-200 bg-emerald-50/50' : 'border-ink-150')}>
+                <div key={c.id} className={cn('min-w-0 flex items-center gap-3 rounded-xl border p-3', t ? 'border-emerald-200 bg-emerald-50/50' : 'border-ink-150')}>
                   <span className="w-9 h-9 rounded-full text-white text-xs font-semibold flex items-center justify-center shrink-0" style={{ background: c.color || '#64748B' }}>{initials(c.name)}</span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-ink-900 truncate">{c.name}</p>
@@ -107,21 +107,21 @@ export function TimeClock() {
         />
         {grid.length === 0 ? <p className="px-4 pb-4 text-sm text-ink-500">No hours this week.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px]">
+            <table className="table-cards w-full min-w-[720px]">
               <thead><tr><th className="th">Crew</th>{DAYS.map((d, i) => <th key={d} className={cn('th text-right', sameDay(addDaysTo(week, i), new Date()) && 'text-copper-600')}>{d} {addDaysTo(week, i).getDate()}</th>)}<th className="th text-right">Total</th><th className="th text-right">Cost</th></tr></thead>
               <tbody>
                 {grid.map(({ c, days, total, cost }) => (
                   <tr key={c.id}>
                     <td className="td font-medium">{c.name}</td>
-                    {days.map((h, i) => <td key={i} className={cn('td text-right num', h ? 'text-ink-800' : 'text-ink-300')}>{h ? h.toFixed(1) : '–'}</td>)}
-                    <td className={cn('td text-right num font-semibold', total > 44 && 'text-amber-700')} title={total > 44 ? 'Over 44 hours: Ontario overtime applies' : undefined}>{total.toFixed(1)}</td>
+                    {days.map((h, i) => <td key={i} data-label={DAYS[i]} className={cn('td text-right num', h ? 'text-ink-800' : 'text-ink-300 cards-hide')}>{h ? h.toFixed(1) : '–'}</td>)}
+                    <td data-label="Total hrs" className={cn('td text-right num font-semibold', total > 44 && 'text-amber-700')} title={total > 44 ? 'Over 44 hours: Ontario overtime applies' : undefined}>{total.toFixed(1)}</td>
                     <td className="td text-right num">{cost ? money(cost) : '–'}</td>
                   </tr>
                 ))}
                 <tr className="bg-ink-50/60">
                   <td className="td font-semibold">Total</td>
-                  {DAYS.map((_, i) => <td key={i} className="td text-right num font-medium">{grid.reduce((a, r) => a + r.days[i], 0).toFixed(1) || '–'}</td>)}
-                  <td className="td text-right num font-bold">{grid.reduce((a, r) => a + r.total, 0).toFixed(1)}</td>
+                  {DAYS.map((d, i) => <td key={i} data-label={d} className={cn('td text-right num font-medium', !grid.reduce((a, r) => a + r.days[i], 0) && 'cards-hide')}>{grid.reduce((a, r) => a + r.days[i], 0).toFixed(1) || '–'}</td>)}
+                  <td data-label="Total hrs" className="td text-right num font-bold">{grid.reduce((a, r) => a + r.total, 0).toFixed(1)}</td>
                   <td className="td text-right num font-bold">{money(grid.reduce((a, r) => a + r.cost, 0))}</td>
                 </tr>
               </tbody>
@@ -135,7 +135,7 @@ export function TimeClock() {
         <CardHeader title="Entries" subtitle="Tap an entry to fix a missed clock-out or the wrong job" />
         {inWeek.length === 0 ? <p className="px-4 pb-4 text-sm text-ink-500">No entries this week.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px]">
+            <table className="table-cards w-full min-w-[640px]">
               <thead><tr><th className="th">Day</th><th className="th">Crew</th><th className="th">Job</th><th className="th">In – out</th><th className="th text-right">Hours</th></tr></thead>
               <tbody>
                 {inWeek.map((t) => {

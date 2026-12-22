@@ -46,7 +46,7 @@ export function DocumentList({ kind }: { kind: DocKind }) {
           <Empty icon={<m.icon className="w-5 h-5" />} title={`No ${m.plural.toLowerCase()} here`} action={<Button variant="primary" onClick={() => nav(`/${m.path}/new`)}>Create one</Button>} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead><tr><th className="th">Number</th><th className="th">Client</th><th className="th">Type</th><th className="th hidden lg:table-cell">Address</th><th className="th hidden md:table-cell">Claim #</th><th className="th">Status</th><th className="th text-right">Updated</th></tr></thead>
               <tbody>
                 {rows.map((d) => (

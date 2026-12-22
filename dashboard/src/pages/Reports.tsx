@@ -150,7 +150,7 @@ export function Reports() {
         <CardHeader title="Profit by type of work" subtitle="Revenue before HST, less expenses and crew time, for jobs opened in this period" />
         {byType.length === 0 ? <p className="px-4 pb-4 text-sm text-ink-500">No jobs in this period.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px]">
+            <table className="table-cards w-full min-w-[640px]">
               <thead><tr><th className="th">Type of work</th><th className="th text-right">Jobs</th><th className="th w-[30%]">Revenue</th><th className="th text-right">Costs</th><th className="th text-right">Profit</th><th className="th text-right">Margin</th></tr></thead>
               <tbody>
                 {byType.map((r) => (

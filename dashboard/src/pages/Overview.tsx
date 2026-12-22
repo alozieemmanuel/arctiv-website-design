@@ -264,7 +264,7 @@ export function Overview() {
       <Card>
         <CardHeader title="Recent invoices" action={<Link to="/invoices" className="text-xs font-medium text-copper-600 hover:text-copper-700 flex items-center gap-0.5">View all<ArrowUpRight className="w-3 h-3" /></Link>} />
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="table-cards w-full">
             <thead>
               <tr><th className="th">Number</th><th className="th">Client</th><th className="th">Issued</th><th className="th">Due</th><th className="th">Status</th><th className="th text-right">Total</th><th className="th text-right">Balance</th></tr>
             </thead>

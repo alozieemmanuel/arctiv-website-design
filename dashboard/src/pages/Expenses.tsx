@@ -82,7 +82,7 @@ export function Expenses() {
           <Empty icon={<Wallet className="w-5 h-5" />} title="No expenses" description="Record what each job costs to see its profit." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead><tr><th className="th">Date</th><th className="th">Vendor</th><th className="th hidden md:table-cell">Category</th><th className="th hidden lg:table-cell">Project</th><th className="th text-right">Amount</th><th className="th text-right hidden sm:table-cell">HST</th><th className="th w-8" /></tr></thead>
               <tbody>
                 {rows.map((e) => {

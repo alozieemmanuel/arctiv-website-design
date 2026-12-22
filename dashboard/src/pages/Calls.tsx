@@ -116,7 +116,7 @@ export function Calls() {
           <Empty icon={<Phone className="w-5 h-5" />} title={calls.length ? 'No calls match' : 'No calls yet'} description={connected ? 'Calls on your Quo number appear here within seconds.' : 'Once Quo is connected, calls appear here.'} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px]">
+            <table className="table-cards w-full min-w-[720px]">
               <thead><tr><th className="th">Caller</th><th className="th">Job</th><th className="th">When</th><th className="th text-right">Length</th><th className="th"></th></tr></thead>
               <tbody>
                 {list.map((c) => {
