@@ -61,7 +61,7 @@ export function Overview() {
       aging,
       ytd,
       newInq: inquiries.filter((i) => i.status === 'new'),
-      emergencies: inquiries.filter((i) => i.status === 'new' && /emerg/i.test(i.urgency ?? '')).length,
+      emergencies: inquiries.filter((i) => ['new', 'viewed'].includes(i.status) && /emerg/i.test(i.urgency ?? '')).length,
       awaitingSig: documents.filter((d) => ['sent', 'viewed'].includes(d.status)),
       pendingEst: invoices.filter((i) => i.kind === 'estimate' && ['sent', 'viewed'].includes(i.status)),
       activeJobs: projects.filter((p) => p.status === 'active').length,

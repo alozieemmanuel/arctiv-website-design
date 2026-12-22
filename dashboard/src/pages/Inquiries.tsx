@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Inbox, Phone, Mail, UserPlus, HardHat, Reply, Trash2, Globe } from 'lucide-react'
+import { Inbox, Phone, Mail, UserPlus, HardHat, Reply, Trash2, Globe, Eye } from 'lucide-react'
 import { Avatar, Button, Card, Drawer, Empty, Field, KV, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui'
 import { StatusBadge, UrgencyBadge } from '@/components/StatusBadge'
 import { ClientDialog, Confirm, ProjectDialog, SendDialog } from '@/components/dialogs'
@@ -11,8 +11,10 @@ import { invalidate } from '@/lib/store'
 import { ago, fmtDate, titleCase } from '@/lib/format'
 import type { Inquiry, InquiryStatus } from '@/lib/types'
 import { cn } from '@/lib/cn'
+import { useAuth } from '@/lib/auth'
 
-const STATUSES: InquiryStatus[] = ['new', 'contacted', 'scheduled', 'quoted', 'won', 'lost', 'spam']
+const OPEN: InquiryStatus[] = ['new', 'viewed', 'contacted', 'scheduled', 'quoted']
+const STATUSES: InquiryStatus[] = ['new', 'viewed', 'contacted', 'scheduled', 'quoted', 'won', 'lost', 'spam']
 
 export function Inquiries() {
   const { data, loading } = useTable('inquiries')
@@ -25,7 +27,7 @@ export function Inquiries() {
   const rows = useMemo(() => {
     const s = q.toLowerCase()
     return data
-      .filter((i) => (tab === 'all' ? i.status !== 'spam' : tab === 'open' ? ['new', 'contacted', 'scheduled', 'quoted'].includes(i.status) : i.status === tab))
+      .filter((i) => (tab === 'all' ? i.status !== 'spam' : tab === 'open' ? OPEN.includes(i.status) : i.status === tab))
       .filter((i) => !s || [i.name, i.email, i.phone, i.service, i.message].some((v) => v?.toLowerCase().includes(s)))
   }, [data, tab, q])
 
@@ -40,8 +42,8 @@ export function Inquiries() {
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'open', label: 'Open', count: count((i) => ['new', 'contacted', 'scheduled', 'quoted'].includes(i.status)) },
-              { value: 'new', label: 'New', count: count((i) => i.status === 'new') },
+              { value: 'open', label: 'Open', count: count((i) => OPEN.includes(i.status)) },
+              { value: 'new', label: 'Unread', count: count((i) => i.status === 'new') },
               { value: 'won', label: 'Won', count: count((i) => i.status === 'won') },
               { value: 'lost', label: 'Lost' },
               { value: 'all', label: 'All' },
@@ -101,13 +103,28 @@ function InquiryDrawer({ inquiry, onClose }: { inquiry: Inquiry | null; onClose:
   const [replyOpen, setReplyOpen] = useState(false)
   const [delOpen, setDelOpen] = useState(false)
   const [clientId, setClientId] = useState<string | null>(null)
+  const { staff, session } = useAuth()
+  const marked = useRef<string | null>(null)
 
   useEffect(() => {
     setNotes(inquiry?.notes ?? '')
     setClientId(inquiry?.client_id ?? null)
   }, [inquiry?.id, inquiry?.notes, inquiry?.client_id])
 
+  // Opening an unread inquiry marks it as viewed, and records who opened it and when
+  useEffect(() => {
+    if (!inquiry || inquiry.status !== 'new' || marked.current === inquiry.id) return
+    marked.current = inquiry.id
+    const by = staff?.full_name || session?.user?.user_metadata?.full_name || staff?.email || 'Team'
+    const metadata = { ...(inquiry.metadata ?? {}), viewed_at: new Date().toISOString(), viewed_by: by }
+    db.update('inquiries', inquiry.id, { status: 'viewed', metadata })
+      .then(() => { invalidate('inquiries'); logActivity('inquiry', inquiry.id, 'viewed', `${inquiry.name}'s inquiry opened by ${by}`) })
+      .catch(() => { marked.current = null })
+  }, [inquiry, staff, session])
+
   if (!inquiry) return null
+  const viewedAt = inquiry.metadata?.viewed_at as string | undefined
+  const viewedBy = inquiry.metadata?.viewed_by as string | undefined
   const update = async (patch: Partial<Inquiry>, msg?: string) => {
     try {
       await db.update('inquiries', inquiry.id, patch)
@@ -165,6 +182,7 @@ function InquiryDrawer({ inquiry, onClose }: { inquiry: Inquiry | null; onClose:
         </Field>
         <div className="mt-4 border-t border-ink-100 pt-3">
           <KV label="Status"><StatusBadge status={inquiry.status} /></KV>
+          <KV label="First opened">{viewedAt ? <span className="flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-ink-400" />{viewedBy ? `${viewedBy} · ` : ''}{fmtDate(viewedAt, 'MMM d, h:mm a')}</span> : null}</KV>
           <KV label="Address">{inquiry.address}</KV>
           <KV label="Linked client">{clientId ? <button className="text-copper-600 hover:underline" onClick={() => nav(`/clients/${clientId}`)}>View client</button> : null}</KV>
         </div>
@@ -176,7 +194,7 @@ function InquiryDrawer({ inquiry, onClose }: { inquiry: Inquiry | null; onClose:
         initial={{ name: inquiry.name, contact_name: inquiry.name, email: inquiry.email, phone: inquiry.phone, address_line: inquiry.address, notes: `From website inquiry: ${inquiry.service ?? ''}` }}
         onSaved={async (c) => {
           setClientId(c.id)
-          await update({ client_id: c.id, status: inquiry.status === 'new' ? 'contacted' : inquiry.status })
+          await update({ client_id: c.id, status: ['new', 'viewed'].includes(inquiry.status) ? 'contacted' : inquiry.status })
           await logActivity('inquiry', inquiry.id, 'converted', `${inquiry.name} converted to a client`)
           setProjectOpen(true)
         }}
@@ -198,7 +216,7 @@ function InquiryDrawer({ inquiry, onClose }: { inquiry: Inquiry | null; onClose:
         defaultTo={inquiry.email}
         subject={`Re: Your ${inquiry.service?.toLowerCase() ?? ''} inquiry — Arctiv`}
         entity={{ type: 'inquiry', id: inquiry.id }}
-        onSent={() => inquiry.status === 'new' && update({ status: 'contacted' })}
+        onSent={() => ['new', 'viewed'].includes(inquiry.status) && update({ status: 'contacted' })}
       />
       <Confirm open={delOpen} onClose={() => setDelOpen(false)} title="Delete inquiry?" message="This permanently removes the inquiry." onConfirm={async () => { await db.remove('inquiries', inquiry.id); invalidate('inquiries'); onClose() }} />
     </>

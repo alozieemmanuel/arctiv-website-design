@@ -24,7 +24,7 @@ export interface Client {
   updated_at?: string
 }
 
-export type InquiryStatus = 'new' | 'contacted' | 'scheduled' | 'quoted' | 'won' | 'lost' | 'spam'
+export type InquiryStatus = 'new' | 'viewed' | 'contacted' | 'scheduled' | 'quoted' | 'won' | 'lost' | 'spam'
 export interface Inquiry {
   id: string
   name: string
