@@ -1,6 +1,7 @@
 // Public: website contact form → Arctiv Hub inquiries + email alerts.
 import { admin, APP_URL, clientIp, cors, json, NOTIFY_EMAIL, serve, serverError } from '../_shared/util.ts'
 import { brandedEmail, sendMail } from '../_shared/email.ts'
+import { scoreInquiry } from './spam.ts'
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -23,13 +24,18 @@ serve(async (req) => {
     if (p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) return json({ error: 'Please enter a valid email address' }, 400)
     p.client_ip = clientIp(req)
     p.user_agent = line(req.headers.get('user-agent'), 300)
+    // Advert check on the server. Spam is stored (never deleted) in the dashboard's Spam tab, sends
+    // no email or push, and the visitor gets the same "thank you" answer as everyone else.
+    p.spam = scoreInquiry(p)
     const db = admin()
-    const { data: id, error } = await db.rpc('submit_inquiry', { p })
+    const { data: saved, error } = await db.rpc('submit_inquiry_checked', { p })
     if (error) {
       if (/Too many submissions/.test(error.message)) return json({ error: 'We already have your message. For anything urgent, please call us.' }, 429)
       if (/required|valid email/.test(error.message)) return json({ error: error.message }, 400)
       return serverError(error)
     }
+    const { id, spam } = saved as { id: string; spam: boolean }
+    if (spam) return json({ ok: true, id })
 
     const { data: company } = await db.from('company_settings').select('*').eq('id', 1).single()
     const base = APP_URL || company?.app_url || ''

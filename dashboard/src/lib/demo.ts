@@ -6,7 +6,7 @@ import { clientRoles } from './propertyTypes'
 import type { Company, Doc, Invoice, LineItem, Payment, PortalData, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
-const KEY = 'arctiv-hub-demo-v5'
+const KEY = 'arctiv-hub-demo-v6'
 type DB = { [K in TableName]: Tables[K][] }
 
 const iso = (daysAgo: number, hour = 10) => {
@@ -162,6 +162,10 @@ function seed(): DB {
     { id: 'q3', name: 'Greg Patterson', email: 'gpatterson@example.com', phone: '(647) 555-0199', service: 'Reconstruction', urgency: 'Urgent', message: 'Insurance approved rebuild after a fire in our garage. Need a contractor that works with adjusters.', source: 'website', status: 'contacted', created_at: iso(3, 11) },
     { id: 'q4', name: 'Elena Ruiz', email: 'office@example.com', phone: '(905) 555-0170', service: 'General Contracting', urgency: 'Quote', message: 'Renovating 3 operatories in our dental clinic.', source: 'website', status: 'quoted', client_id: 'c6', project_id: 'p5', created_at: iso(8, 9) },
     { id: 'q5', name: 'Kevin Osei', email: 'kosei@example.com', phone: '(905) 555-0199', service: 'Sewage Cleanup', urgency: 'Emergency', message: 'Sewer backup in P2 parking level of our condo building.', source: 'website', status: 'won', client_id: 'c5', project_id: 'p4', created_at: iso(12, 6) },
+    { id: 'q7', name: 'SellAgentAI.com', email: 'rep@sellagentai.example', phone: '', service: 'General Contracting', urgency: 'Quote', message: 'Hi there, I came across your website. SellAgentAI is an AI sales agent that answers every lead in seconds and books appointments 24/7. Contractors get 3x more leads booked. Start your free trial today, no credit card required: https://sellagentai.example/start\n\nNot interested? Reply "stop" to unsubscribe.', source: 'website', status: 'spam', created_at: iso(0, 3),
+      metadata: { spam: { score: 17, reasons: ['Sells chatbots or AI agents', 'Promises more leads or sales', 'Free trial, demo or "no credit card"', 'Has an unsubscribe line', 'Name is a website address'], filtered_by: 'filter' } } },
+    { id: 'q8', name: 'Ryan from RankBoost', email: 'ryan@rankboost.example', phone: '', service: 'Water Damage', urgency: 'Quote', message: 'Your website is not showing on the first page of Google for "water damage Toronto". Our SEO team can get you ranking #1 with high-authority backlinks. Would you like a free SEO audit?', source: 'website', status: 'spam', created_at: iso(2, 10),
+      metadata: { spam: { score: 5, reasons: ['Offers SEO or backlinks', 'Free trial, demo or "no credit card"', 'Sales-pitch wording'], filtered_by: 'filter' } } },
     { id: 'q6', name: 'Linda Chow', email: 'lchow@example.com', phone: '(416) 555-0102', service: 'Storm Damage', urgency: 'Urgent', message: 'Tree branch through the roof after last night\'s storm.', source: 'website', status: 'new', created_at: iso(0, 6) },
   ]
   const activity: Tables['activity'][] = [
@@ -577,6 +581,20 @@ export const demoBackend: Backend = {
     }
     if (fn === 'get_client_portal') return clientPortal(args.p_token) as never
     if (fn === 'is_staff') return true as never
+    if (fn === 'mark_inquiry_spam' || fn === 'mark_inquiry_not_spam') {
+      const q = state.inquiries.find((x) => x.id === args.p_id)
+      if (!q) throw new Error('Inquiry not found')
+      const spam = fn === 'mark_inquiry_spam'
+      const email = q.email?.toLowerCase() || null
+      const dom = email?.split('@')[1] ?? null
+      const shared = !dom || /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|rogers|bell|sympatico|shaw|telus)\./.test(dom) || dom === 'arctiv.ca'
+      const prev = (q.metadata?.spam ?? {}) as Record<string, unknown>
+      q.metadata = { ...(q.metadata ?? {}), spam: spam ? { ...prev, reasons: ['Marked as spam by Arctiv Admin'], filtered_by: 'staff', previous_status: q.status } : { ...prev, cleared_at: now() } }
+      q.status = spam ? 'spam' : 'new'
+      act('inquiry', q.id, spam ? 'marked_spam' : 'not_spam', `${q.name}'s inquiry was ${spam ? 'moved to spam' : 'marked as not spam'} by Arctiv Admin`, 'staff')
+      save()
+      return (spam ? { email, domain: shared ? null : dom } : { email }) as never
+    }
     throw new Error(`Unknown function ${fn}`)
   },
   async invoke(fn, body) {

@@ -193,8 +193,8 @@ export function Overview() {
         <Card>
           <CardHeader title="Latest inquiries" subtitle="From the website contact form" action={<Link to="/inquiries" className="text-xs font-medium text-copper-600 hover:text-copper-700 flex items-center gap-0.5">View all<ArrowUpRight className="w-3 h-3" /></Link>} />
           <div className="px-2 pb-2">
-            {inquiries.length === 0 && <Empty title="No inquiries yet" description="Website form submissions appear here instantly." />}
-            {inquiries.slice(0, 5).map((q) => (
+            {inquiries.every((q) => q.status === 'spam') && <Empty title="No inquiries yet" description="Website form submissions appear here instantly." />}
+            {inquiries.filter((q) => q.status !== 'spam').slice(0, 5).map((q) => (
               <button key={q.id} onClick={() => nav(`/inquiries?open=${q.id}`)} className="w-full flex items-start gap-2.5 px-2 py-2 rounded-lg hover:bg-ink-50 text-left">
                 <Avatar name={q.name} />
                 <span className="flex-1 min-w-0">
