@@ -35,13 +35,26 @@ function Shell() {
   useEffect(() => {
     if (window.innerWidth < 1024) setMobileOpen(!!step?.sidebar)
   }, [step])
+  // While the menu is open on a phone or tablet, the page behind it stays still: only the menu scrolls
+  useEffect(() => {
+    if (!mobileOpen || window.innerWidth >= 1024) return
+    const html = document.documentElement
+    const body = document.body
+    const prev = [html.style.overflow, body.style.overflow]
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = prev[0]
+      body.style.overflow = prev[1]
+    }
+  }, [mobileOpen])
 
   return (
     <div className="min-h-screen bg-white flex">
-      <aside className={cn('no-print fixed inset-y-0 left-0 z-40 w-[228px] bg-white border-r border-ink-150 flex flex-col transition-transform lg:translate-x-0', mobileOpen ? 'translate-x-0 shadow-pop' : '-translate-x-full')}>
+      <aside className={cn('no-print fixed top-0 left-0 h-[100dvh] z-40 w-[228px] bg-white border-r border-ink-150 flex flex-col transition-transform lg:translate-x-0', mobileOpen ? 'translate-x-0 shadow-pop' : '-translate-x-full')}>
         <Sidebar onClose={() => setMobileOpen(false)} />
       </aside>
-      {mobileOpen && <div className="fixed inset-0 z-30 bg-navy-950/20 lg:hidden" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && <div className="fixed inset-0 z-30 bg-navy-950/20 lg:hidden touch-none" onClick={() => setMobileOpen(false)} />}
       <div className="flex-1 min-w-0 lg:pl-[228px] flex flex-col">
         <Topbar onMenu={() => setMobileOpen(true)} />
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1440px] w-full mx-auto animate-fade-in" key={loc.pathname.split('/')[1]}>
@@ -103,7 +116,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
         <Logo />
         <button className="lg:hidden text-ink-400" onClick={onClose}><X className="w-4 h-4" /></button>
       </div>
-      <nav className="flex-1 overflow-y-auto scroll-thin px-3 py-3 space-y-4">
+      <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-thin px-3 py-3 space-y-4">
         {sections.map((s, i) => (
           <div key={i} data-tour={s.tour}>
             {s.title && <div className="px-2.5 mb-1 text-2xs font-semibold uppercase tracking-[0.09em] text-ink-400">{s.title}</div>}
