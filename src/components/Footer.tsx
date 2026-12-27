@@ -1,4 +1,5 @@
 import { navigate } from '@/lib/utils'
+import { Wordmark } from './Wordmark'
 
 const PhoneIcon = () => (
   <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5 flex-shrink-0">
@@ -112,7 +113,7 @@ export function Footer() {
           <div className="lg:col-span-1">
             <div className="flex items-center gap-2.5 mb-4">
               <img src="/arctiv_logo.png" alt="" className="h-8 w-auto" />
-              <span className="font-bold uppercase leading-none tracking-[0.14em] text-xl text-white">Arctiv</span>
+              <Wordmark light className="text-[17px]" />
             </div>
             <p className="text-slate-400 text-xs leading-relaxed mb-6">
               Emergency restoration, reconstruction, and renovation across Ontario

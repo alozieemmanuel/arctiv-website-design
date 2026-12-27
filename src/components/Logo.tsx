@@ -1,3 +1,5 @@
+import { Wordmark } from './Wordmark'
+
 interface LogoProps {
   className?: string
   /** White name for dark backgrounds (the transparent header over a hero image). */
@@ -21,13 +23,7 @@ export function Logo({ className = '', light = false }: LogoProps) {
         alt=""
         className="h-8 sm:h-9 w-auto"
       />
-      <span
-        className={`font-bold uppercase leading-none tracking-[0.14em] text-[17px] sm:text-xl lg:text-[22px] transition-colors duration-300 ${
-          light ? 'text-white' : 'text-navy-900'
-        }`}
-      >
-        Arctiv
-      </span>
+      <Wordmark light={light} className="text-[15px] sm:text-[17px] lg:text-[19px]" />
     </a>
   )
 }
