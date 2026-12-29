@@ -38,7 +38,7 @@ The demo runs on sample data stored in your browser. **Reset** in the demo banne
 - **Daily reminders:**
   - The pg_cron job `arctiv-reminders` runs at 14:00 UTC (9 AM Toronto) and calls `send-reminders`.
   - Its shared secret was generated inside the database and is kept in Supabase Vault (`arctiv_cron_secret`), so it never needs to be copied anywhere.
-- **Dashboard:** built into the website's Netlify site and served at https://arctiv.ca/dashboard. It connects to the project above by default. `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` override it.
+- **Dashboard:** built into the website's Cloudflare Pages site and served at https://arctiv.ca/dashboard. It connects to the project above by default. `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` override it.
 
 ## Remaining one-time setup (Supabase dashboard)
 
