@@ -49,6 +49,7 @@ export function InvoiceDocument({
   const cardOn = inv.allow_card && company?.card_payments_enabled !== false
   const etOn = inv.allow_etransfer && company?.etransfer_enabled !== false
   const chequeOn = company?.cheque_enabled !== false
+  const bankOn = !!company?.bank_transfer_enabled && !!company?.bank_account_number
   const co = company?.company_name || 'Arctiv'
 
   return (
@@ -164,7 +165,7 @@ export function InvoiceDocument({
               </table>
             </div>
           )}
-          {!isEst && !paid && (cardOn || etOn || chequeOn) && (
+          {!isEst && !paid && (cardOn || etOn || bankOn || chequeOn) && (
             <div>
               <div className="doc-label">How to pay</div>
               <div className="flex gap-3 mt-1">
@@ -177,6 +178,12 @@ export function InvoiceDocument({
                 <div className="space-y-1.5 text-[9.3px] text-ink-700 min-w-0">
                   {cardOn && <PayRow icon={<CreditCard className="w-3 h-3" />} title="Card, online">Use the secure Pay Now link{payUrl ? ' or scan the code' : ''}.</PayRow>}
                   {etOn && <PayRow icon={<Smartphone className="w-3 h-3" />} title="Interac e-Transfer">{company?.etransfer_email} · put {inv.number || 'the invoice number'} in the message.</PayRow>}
+                  {bankOn && (
+                    <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">
+                      {company?.bank_account_name}{company?.bank_name ? ` · ${company.bank_name}` : ''} · Institution {company?.bank_institution_number} · Transit {company?.bank_transit_number} · Account {company?.bank_account_number}
+                      {company?.bank_swift ? ` · SWIFT ${company.bank_swift}` : ''}{company?.bank_address ? ` · ${company.bank_address}` : ''} · Reference: {inv.number || 'the invoice number'}.
+                    </PayRow>
+                  )}
                   {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {company?.cheque_payable_to || co}.</PayRow>}
                   {company?.email && <PayRow icon={<Mail className="w-3 h-3" />} title="Questions">{company.email}</PayRow>}
                 </div>

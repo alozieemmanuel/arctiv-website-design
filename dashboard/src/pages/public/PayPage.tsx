@@ -165,6 +165,24 @@ export function PayPage() {
             </Card>
           )}
 
+          {!isEst && !paid && !isVoid && company.bank_transfer_enabled && company.bank_account_number && (
+            <Card className="p-5">
+              <p className="flex items-center gap-2 text-sm font-semibold text-ink-900"><Landmark className="w-4 h-4 text-copper-500" />Pay by bank transfer / wire</p>
+              <p className="text-xs text-ink-500 mt-1.5 leading-relaxed">{company.bank_instructions || `Send a bank transfer or wire and put ${inv.number} in the payment reference.`}</p>
+              <div className="mt-3 space-y-1.5">
+                <CopyRow label="Name" value={company.bank_account_name ?? ''} />
+                {company.bank_name && <CopyRow label="Bank" value={company.bank_name} />}
+                <CopyRow label="Institution" value={company.bank_institution_number ?? ''} />
+                <CopyRow label="Transit" value={company.bank_transit_number ?? ''} />
+                <CopyRow label="Account" value={company.bank_account_number ?? ''} />
+                {company.bank_swift && <CopyRow label="SWIFT" value={company.bank_swift} />}
+                {company.bank_address && <CopyRow label="Bank address" value={company.bank_address} />}
+                <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
+                <CopyRow label="Reference" value={inv.number} />
+              </div>
+            </Card>
+          )}
+
           {data.payments.length > 0 && (
             <Card className="p-5">
               <p className="text-sm font-semibold mb-2">Payment history</p>
@@ -201,7 +219,7 @@ export function PayPage() {
 function CopyRow({ label, value, display }: { label: string; value: string; display?: string }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-lg bg-ink-50 border border-ink-150 px-2.5 py-1.5">
-      <span className="text-2xs text-ink-500 w-16 shrink-0">{label}</span>
+      <span className="text-2xs text-ink-500 w-20 shrink-0">{label}</span>
       <span className="text-xs font-medium text-ink-900 truncate flex-1">{display ?? value}</span>
       <button onClick={() => { navigator.clipboard.writeText(value); toast.success('Copied') }} className="text-ink-400 hover:text-copper-600"><Copy className="w-3.5 h-3.5" /></button>
     </div>
