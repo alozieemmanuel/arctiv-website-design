@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Send, Link2, Pencil, Printer, MoreHorizontal, Copy, Ban, Trash2, BellRing, Wallet, ArrowRightLeft, ExternalLink, CreditCard, CheckCircle2, Eye } from 'lucide-react'
+import { PdfButton } from '@/components/PdfButton'
+import { pdfName } from '@/lib/pdf'
+import { ArrowLeft, Send, Link2, Pencil, MoreHorizontal, Copy, Ban, Trash2, BellRing, Wallet, ArrowRightLeft, ExternalLink, CreditCard, CheckCircle2, Eye } from 'lucide-react'
 import { Button, Card, Dropdown, Empty, MenuItem } from '@/components/ui'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Confirm, PaymentDialog, SendDialog } from '@/components/dialogs'
@@ -74,7 +76,7 @@ export function InvoiceView() {
           <p className="text-sm text-ink-500 mt-1">{inv.bill_to?.name}{project ? ` · ${project.job_number}` : ''}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button icon={<Printer className="w-3.5 h-3.5" />} onClick={() => window.print()}>PDF</Button>
+          <PdfButton filename={pdfName(inv.number, inv.bill_to?.name)}>PDF</PdfButton>
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/${inv.id}/edit`)} disabled={inv.status === 'void'}>Edit</Button>
           {isEst && ['accepted', 'sent', 'viewed'].includes(inv.status) && (
             <Button variant={hasSchedule ? 'secondary' : 'primary'} icon={<ArrowRightLeft className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/new?from=${inv.id}`)}>{hasSchedule ? 'Bill in full' : 'Convert to invoice'}</Button>

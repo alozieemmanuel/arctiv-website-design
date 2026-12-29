@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Plus, ClipboardSignature, BadgeCheck, ArrowLeft, Save, Send, Printer, Pencil, Link2, ExternalLink, MoreHorizontal, Trash2, Ban, Copy, ShieldCheck } from 'lucide-react'
+import { PdfButton } from '@/components/PdfButton'
+import { pdfName } from '@/lib/pdf'
+import { Plus, ClipboardSignature, BadgeCheck, ArrowLeft, Save, Send, Pencil, Link2, ExternalLink, MoreHorizontal, Trash2, Ban, Copy, ShieldCheck } from 'lucide-react'
 import { AmountInput, Button, Card, Checkbox, ComboInput, Dropdown, Empty, Field, Input, MenuItem, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Confirm, SendDialog } from '@/components/dialogs'
@@ -400,7 +402,7 @@ export function DocumentView() {
           <p className="text-sm text-ink-500 mt-1">{m.title} · {propertyType(doc.variant).label} · {docName(doc)}</p>
         </div>
         <div className="flex gap-2">
-          <Button icon={<Printer className="w-3.5 h-3.5" />} onClick={() => window.print()}>PDF</Button>
+          <PdfButton filename={pdfName(doc.number, docName(doc))}>PDF</PdfButton>
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/${m.path}/${doc.id}/edit`)} disabled={doc.status === 'signed' || doc.status === 'void'}>Edit</Button>
           {doc.status !== 'signed' && doc.status !== 'void' && <Button variant="accent" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setSend(true)}>{doc.sent_at ? 'Resend' : 'Send for signature'}</Button>}
           <Dropdown trigger={<Button className="px-2"><MoreHorizontal className="w-4 h-4" /></Button>}>

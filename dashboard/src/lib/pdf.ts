@@ -1,0 +1,118 @@
+/**
+ * Saves the document on screen (the A4 `.doc-page` inside `.print-area`) straight to a PDF file:
+ * no print dialog. The page is captured at twice its size so text stays sharp, and links (Pay Now,
+ * signing links) stay clickable. Long documents flow onto more A4 pages, breaking between table rows.
+ * The libraries load only when someone downloads, so they add nothing to normal page loads.
+ */
+const A4_W = 210 // mm
+const A4_H = 297 // mm
+const CONTINUED_TOP = 12 // mm of space above the content on page 2 onwards, like the print layout
+
+/** A file name without characters Windows, macOS or phones refuse. */
+export const pdfName = (...parts: (string | null | undefined)[]) =>
+  parts.filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120) + '.pdf'
+
+/** Our own images (the logo) can be on arctiv.ca while the dashboard is on www.arctiv.ca: read them from this site. */
+async function sameOriginImages(page: HTMLElement): Promise<() => void> {
+  const swapped: [HTMLImageElement, string][] = []
+  for (const img of Array.from(page.querySelectorAll('img'))) {
+    try {
+      const u = new URL(img.currentSrc || img.src, location.href)
+      const ours = u.hostname === 'arctiv.ca' || u.hostname.endsWith('.arctiv.ca')
+      if (ours && u.origin !== location.origin) {
+        swapped.push([img, img.getAttribute('src') ?? ''])
+        img.src = location.origin + u.pathname + u.search
+      }
+    } catch {
+      /* not a URL we can rewrite */
+    }
+  }
+  await Promise.all(swapped.map(([img]) => img.decode().catch(() => undefined)))
+  return () => swapped.forEach(([img, src]) => img.setAttribute('src', src))
+}
+
+/** Where to cut between pages: the last row or block that ends before each page's bottom. */
+function pageBreaks(page: HTMLElement, pagePx: number, totalPx: number, scale: number): number[] {
+  const top = page.getBoundingClientRect().top
+  const ends = Array.from(page.querySelectorAll('tr, p, li, h1, h2, h3, h4, img, [data-pdf-block]'))
+    .map((el) => (el.getBoundingClientRect().bottom - top) / scale)
+    .filter((y) => y > 0)
+    .sort((a, b) => a - b)
+  const cuts: number[] = [0]
+  const firstRoom = pagePx
+  const nextRoom = pagePx * (1 - CONTINUED_TOP / A4_H)
+  while (totalPx - cuts[cuts.length - 1] > (cuts.length === 1 ? firstRoom : nextRoom) + 1) {
+    const start = cuts[cuts.length - 1]
+    const limit = start + (cuts.length === 1 ? firstRoom : nextRoom)
+    const fit = ends.filter((y) => y > start + 40 && y <= limit)
+    cuts.push(fit.length ? fit[fit.length - 1] : limit)
+  }
+  cuts.push(totalPx)
+  return cuts
+}
+
+export async function downloadPdf(filename: string, root: ParentNode = document): Promise<void> {
+  const page = root.querySelector<HTMLElement>('.print-area .doc-page') ?? root.querySelector<HTMLElement>('.doc-page')
+  if (!page) throw new Error('Nothing to download on this page')
+  const [{ toCanvas }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')])
+  await document.fonts?.ready
+
+  const restore = await sameOriginImages(page)
+  try {
+    const width = page.offsetWidth
+    const height = page.scrollHeight
+    const opts = {
+      pixelRatio: 2,
+      backgroundColor: '#ffffff',
+      width,
+      height,
+      cacheBust: false,
+      style: { boxShadow: 'none', borderRadius: '0', margin: '0', transform: 'none', border: '0' },
+      filter: (n: HTMLElement) => !(n.classList?.contains('no-print') || n.dataset?.pdfSkip !== undefined),
+    }
+    // Safari sometimes leaves images blank on the first capture; a second pass fixes it.
+    if (/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await toCanvas(page, opts)
+    const canvas = await toCanvas(page, opts)
+
+    const scale = page.getBoundingClientRect().width / width || 1 // the on-screen preview may be shrunk to fit
+    const pxPerMm = width / A4_W
+    const pagePx = A4_H * pxPerMm
+    // A one-page document is a few pixels over A4 on screen (its border): keep it on one page.
+    const onePage = height <= pagePx * 1.02
+    const cuts = onePage ? [0, height] : pageBreaks(page, pagePx, height, scale)
+
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
+    pdf.setProperties({ title: filename.replace(/\.pdf$/, ''), creator: 'Arctiv Hub' })
+    const ratio = canvas.width / width
+    const slice = document.createElement('canvas')
+    const ctx = slice.getContext('2d')!
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const y0 = cuts[i]
+      const h = cuts[i + 1] - y0
+      slice.width = canvas.width
+      slice.height = Math.max(1, Math.round(h * ratio))
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, slice.width, slice.height)
+      ctx.drawImage(canvas, 0, Math.round(y0 * ratio), canvas.width, slice.height, 0, 0, slice.width, slice.height)
+      if (i > 0) pdf.addPage()
+      const offset = i === 0 ? 0 : CONTINUED_TOP
+      const mmPerPx = onePage ? Math.min(1 / pxPerMm, A4_H / h) : 1 / pxPerMm
+      pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', 0, offset, onePage ? (width * mmPerPx) : A4_W, h * mmPerPx, undefined, 'FAST')
+
+      // Keep links clickable where they land on this page.
+      const top = page.getBoundingClientRect().top
+      const left = page.getBoundingClientRect().left
+      for (const a of Array.from(page.querySelectorAll<HTMLAnchorElement>('a[href^="http"], a[href^="mailto:"], a[href^="tel:"]'))) {
+        if (a.closest('.no-print')) continue
+        const r = a.getBoundingClientRect()
+        const ay = (r.top - top) / scale
+        if (ay < y0 || ay >= y0 + h) continue
+        const k = onePage ? mmPerPx : 1 / pxPerMm
+        pdf.link(((r.left - left) / scale) * k, (ay - y0) * k + offset, (r.width / scale) * k, (r.height / scale) * k, { url: a.href })
+      }
+    }
+    pdf.save(filename)
+  } finally {
+    restore()
+  }
+}
