@@ -83,10 +83,10 @@
   }
 }
 
-/* ── Printable documents (US Letter) ───────────────────────────── */
+/* ── Printable documents (A4) ──────────────────────────────────── */
 .doc-page {
-  width: 8.5in;
-  min-height: 11in;
+  width: 210mm;
+  min-height: 297mm;
   background: #fff;
   position: relative;
   color: #0B1F3A;
@@ -97,10 +97,17 @@
 .doc-label { font-size: 7.5px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2px; }
 
 @media print {
-  @page { size: letter; margin: 0; }
+  @page { size: A4; margin: 12mm 0 10mm; }
+  /* The first sheet is edge to edge (the document's own header and footer); later sheets of a long document get a margin */
+  @page :first { margin: 0; }
+  .doc-page tr { break-inside: avoid; }
   html, body { background: #fff !important; }
   .no-print { display: none !important; }
-  .print-area { padding: 0 !important; margin: 0 !important; background: #fff !important; }
-  .doc-page { box-shadow: none !important; border: 0 !important; margin: 0 !important; border-radius: 0 !important; width: 100%; }
+  /* Every wrapper around the document (app shell, page grid) drops its screen padding and heights,
+     so the document alone decides how many sheets are printed. */
+  *:has(.print-area) { padding: 0 !important; margin: 0 !important; min-height: 0 !important; height: auto !important; max-width: none !important; border: 0 !important; display: block !important; overflow: visible !important; }
+  .print-area { padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: #fff !important; overflow: visible !important; display: block !important; }
+  /* A hair under 297mm so rounding never spills an empty second sheet; longer documents still flow on */
+  .doc-page { box-shadow: none !important; border: 0 !important; margin: 0 !important; border-radius: 0 !important; width: 210mm !important; min-height: 296mm !important; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }
