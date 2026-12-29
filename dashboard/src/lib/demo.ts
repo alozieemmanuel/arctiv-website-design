@@ -6,7 +6,7 @@ import { clientRoles } from './propertyTypes'
 import type { Company, Doc, Invoice, LineItem, Payment, PortalData, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
 
-const KEY = 'arctiv-hub-demo-v6'
+const KEY = 'arctiv-hub-demo-v7'
 type DB = { [K in TableName]: Tables[K][] }
 
 const iso = (daysAgo: number, hour = 10) => {
@@ -55,6 +55,14 @@ const company: Company = {
   default_estimate_terms: 'This estimate is valid for 30 days. Pricing may change if hidden damage is discovered once work begins; any change will be approved in writing before work proceeds.',
   card_payments_enabled: true,
   etransfer_enabled: true,
+  bank_transfer_enabled: true,
+  bank_account_name: 'Arctiv Restoration Inc.',
+  bank_name: 'Sample Bank',
+  bank_institution_number: '000',
+  bank_transit_number: '00000',
+  bank_account_number: '0000000',
+  bank_swift: 'SAMPCATT',
+  bank_instructions: 'Send a bank transfer or wire and put the invoice number in the payment reference.',
   etransfer_email: 'contact@arctiv.ca',
   etransfer_instructions: 'Send an Interac e-Transfer to contact@arctiv.ca and include the invoice number in the message. Auto-deposit is enabled.',
   cheque_enabled: true,
