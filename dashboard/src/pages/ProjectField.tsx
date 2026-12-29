@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Camera, CalendarDays, ChevronLeft, ChevronRight, Droplets, EyeOff, FileText, Pencil, Plus, Printer, Trash2, Wallet, X } from 'lucide-react'
+import { PdfButton } from '@/components/PdfButton'
+import { pdfName } from '@/lib/pdf'
+import { ArrowLeft, Camera, CalendarDays, ChevronLeft, ChevronRight, Droplets, EyeOff, FileText, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react'
 import { Button, Card, CardHeader, ComboInput, Empty, Field, IconButton, Input, Modal, Select, Switch, Textarea } from '@/components/ui'
 import { Confirm } from '@/components/dialogs'
 import { DocShell, Section } from '@/components/docs/DocShell'
@@ -420,9 +422,9 @@ export function DryingReport() {
         <div>
           <Link to={`/projects/${p.id}?tab=drying`} className="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-800 mb-2"><ArrowLeft className="w-3 h-3" /> {p.job_number}</Link>
           <h1 className="h-display text-[19px] font-bold text-ink-900">Drying report</h1>
-          <p className="text-sm text-ink-500 mt-1">Print or save as PDF to send to the adjuster.</p>
+          <p className="text-sm text-ink-500 mt-1">Download the PDF to send to the adjuster.</p>
         </div>
-        <Button variant="primary" icon={<Printer className="w-3.5 h-3.5" />} onClick={() => window.print()}>Print / PDF</Button>
+        <PdfButton variant="primary" filename={pdfName(p.job_number, 'Drying report')} />
       </div>
       <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-4 sm:p-6 overflow-x-auto flex justify-center">
         <DocShell

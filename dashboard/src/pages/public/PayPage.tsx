@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { CreditCard, Download, Lock, CheckCircle2, Copy, Landmark, FileSignature, XCircle, ShieldCheck, Loader2 } from 'lucide-react'
+import { PdfButton } from '@/components/PdfButton'
+import { pdfName } from '@/lib/pdf'
+import { CreditCard, Lock, CheckCircle2, Copy, Landmark, FileSignature, XCircle, ShieldCheck, Loader2 } from 'lucide-react'
 import { Button, Card, Spinner } from '@/components/ui'
 import { InvoiceDocument } from '@/components/docs/InvoiceDocument'
 import { SignDialog } from '@/components/SignaturePad'
@@ -150,7 +152,7 @@ export function PayPage() {
                 {paid && <p className="mt-4 flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 className="w-4 h-4" />Thank you for your payment!</p>}
               </>
             )}
-            <Button variant="secondary" className="w-full mt-3" icon={<Download className="w-3.5 h-3.5" />} onClick={() => window.print()}>Download PDF</Button>
+            <PdfButton variant="secondary" className="w-full mt-3" filename={pdfName(company.company_name, inv.number)} />
           </Card>
 
           {!isEst && !paid && !isVoid && inv.allow_etransfer && company.etransfer_enabled && (

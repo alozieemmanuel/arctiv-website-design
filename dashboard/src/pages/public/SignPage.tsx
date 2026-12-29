@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { CheckCircle2, Download, FileSignature, ShieldCheck, Clock } from 'lucide-react'
+import { PdfButton } from '@/components/PdfButton'
+import { pdfName } from '@/lib/pdf'
+import { CheckCircle2, FileSignature, ShieldCheck, Clock } from 'lucide-react'
 import { Button, Card, Spinner } from '@/components/ui'
 import { SignedDocument, docRoles } from '@/components/docs/SignedDocument'
 import { propertyType, roleLabel } from '@/lib/propertyTypes'
@@ -89,7 +91,7 @@ export function SignPage() {
                 Review & sign
               </Button>
             )}
-            <Button variant="secondary" className="w-full mt-2" icon={<Download className="w-3.5 h-3.5" />} onClick={() => window.print()}>Download PDF</Button>
+            <PdfButton variant="secondary" className="w-full mt-2" filename={pdfName(doc.number, title)} />
           </Card>
           <p className="flex items-start gap-1.5 text-2xs text-ink-400 px-1 leading-relaxed"><ShieldCheck className="w-3.5 h-3.5 shrink-0" />Your signature, name, time, IP address and device are recorded to create a secure audit trail. Questions? Call {company.phone}.</p>
         </aside>
