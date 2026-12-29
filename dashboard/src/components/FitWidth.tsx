@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-/** Scales a fixed-width (8.5in) document down to fit small screens. */
-export function FitWidth({ children, width = 816 }: { children: ReactNode; width?: number }) {
+/** Scales a fixed-width A4 (210mm = 794px) document down to fit small screens. */
+export function FitWidth({ children, width = 794 }: { children: ReactNode; width?: number }) {
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
