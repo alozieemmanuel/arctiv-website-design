@@ -19,7 +19,7 @@ export function FitWidth({ children, width = 794 }: { children: ReactNode; width
   }, [width])
   return (
     <div ref={outer} className="w-full print:!h-auto" style={{ height: h }}>
-      <div ref={inner} className="origin-top-left print:!transform-none" style={{ width, transform: `scale(${scale})` }}>
+      <div ref={inner} className="origin-top-left print:!transform-none" style={{ width, transform: `scale(${scale})`, margin: scale === 1 ? '0 auto' : undefined }}>
         {children}
       </div>
     </div>

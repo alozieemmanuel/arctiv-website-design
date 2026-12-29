@@ -52,10 +52,22 @@ function pageBreaks(page: HTMLElement, pagePx: number, totalPx: number, scale: n
 }
 
 export async function downloadPdf(filename: string, root: ParentNode = document): Promise<void> {
-  const page = root.querySelector<HTMLElement>('.print-area .doc-page') ?? root.querySelector<HTMLElement>('.doc-page')
-  if (!page) throw new Error('Nothing to download on this page')
+  const shown = root.querySelector<HTMLElement>('.print-area .doc-page') ?? root.querySelector<HTMLElement>('.doc-page')
+  if (!shown) throw new Error('Nothing to download on this page')
   const [{ toCanvas }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')])
   await document.fonts?.ready
+
+  // Work from a copy laid out at true A4 width, off screen: the preview can be squeezed or shrunk on small screens.
+  const host = document.createElement('div')
+  host.setAttribute('aria-hidden', 'true')
+  host.style.cssText = 'position:fixed;left:-20000px;top:0;width:210mm;pointer-events:none;background:#fff'
+  const page = shown.cloneNode(true) as HTMLElement
+  page.style.width = '210mm'
+  page.style.minWidth = '210mm'
+  page.style.flexShrink = '0'
+  host.appendChild(page)
+  document.body.appendChild(host)
+  await Promise.all(Array.from(page.querySelectorAll('img')).map((img) => img.decode().catch(() => undefined)))
 
   const restore = await sameOriginImages(page)
   try {
@@ -74,7 +86,7 @@ export async function downloadPdf(filename: string, root: ParentNode = document)
     if (/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await toCanvas(page, opts)
     const canvas = await toCanvas(page, opts)
 
-    const scale = page.getBoundingClientRect().width / width || 1 // the on-screen preview may be shrunk to fit
+    const scale = 1 // the copy is laid out at full size
     const pxPerMm = width / A4_W
     const pagePx = A4_H * pxPerMm
     // A one-page document is a few pixels over A4 on screen (its border): keep it on one page.
@@ -114,5 +126,6 @@ export async function downloadPdf(filename: string, root: ParentNode = document)
     pdf.save(filename)
   } finally {
     restore()
+    host.remove()
   }
 }

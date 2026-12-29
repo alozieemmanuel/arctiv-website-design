@@ -86,6 +86,7 @@
 /* ── Printable documents (A4) ──────────────────────────────────── */
 .doc-page {
   width: 210mm;
+  flex-shrink: 0;
   min-height: 297mm;
   background: #fff;
   position: relative;

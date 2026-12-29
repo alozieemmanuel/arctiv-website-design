@@ -187,8 +187,6 @@ export function InvoiceDocument({
                           ['Institution #', company?.bank_institution_number],
                           ['Transit #', company?.bank_transit_number],
                           ['Account #', company?.bank_account_number],
-                          ['SWIFT / BIC', company?.bank_swift],
-                          ['Bank address', company?.bank_address],
                           ['Reference', inv.number || 'the invoice number'],
                         ] as const).filter(([, v]) => v).map(([k, v]) => (
                           <div key={k} className="contents">
@@ -197,7 +195,6 @@ export function InvoiceDocument({
                           </div>
                         ))}
                       </dl>
-                      {company?.bank_instructions && <p className="mt-1 text-ink-500 leading-[1.45]">{company.bank_instructions}</p>}
                     </PayRow>
                   )}
                   {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {company?.cheque_payable_to || co}.</PayRow>}

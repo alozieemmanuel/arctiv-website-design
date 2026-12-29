@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
+import { FitWidth } from '@/components/FitWidth'
 import { pdfName } from '@/lib/pdf'
 import { Plus, ClipboardSignature, BadgeCheck, ArrowLeft, Save, Send, Pencil, Link2, ExternalLink, MoreHorizontal, Trash2, Ban, Copy, ShieldCheck } from 'lucide-react'
 import { AmountInput, Button, Card, Checkbox, ComboInput, Dropdown, Empty, Field, Input, MenuItem, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui'
@@ -418,7 +419,9 @@ export function DocumentView() {
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-4 sm:p-6 overflow-x-auto flex justify-center">
-          <SignedDocument doc={doc} company={company} signatures={sigs} onSign={setSignRole} signableRoles={doc.status === 'void' ? [] : ['arctiv_rep']} />
+          <FitWidth>
+            <SignedDocument doc={doc} company={company} signatures={sigs} onSign={setSignRole} signableRoles={doc.status === 'void' ? [] : ['arctiv_rep']} />
+          </FitWidth>
         </div>
         <div className="no-print space-y-4 xl:sticky xl:top-[72px]">
           <Card className="p-4">
