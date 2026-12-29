@@ -1,7 +1,7 @@
-// Cloudflare Pages backup host only (Netlify ignores this folder).
+// Cloudflare Pages (hosting for arctiv.ca). Runs only for dashboard pages: _routes.json sends /dashboard/assets/* straight to the files.
 // Arctiv Hub is a single-page app under /dashboard: files (anything with a dot, e.g. /dashboard/assets/x.js,
 // /dashboard/sw.js) are served as they are, and every other /dashboard path gets the dashboard's index.html,
-// like the /dashboard/* rule in netlify.toml.
+// (a single-page-app fallback).
 const SECURITY_HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
