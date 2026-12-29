@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
+import { FitWidth } from '@/components/FitWidth'
 import { pdfName } from '@/lib/pdf'
 import { ArrowLeft, Send, Link2, Pencil, MoreHorizontal, Copy, Ban, Trash2, BellRing, Wallet, ArrowRightLeft, ExternalLink, CreditCard, CheckCircle2, Eye } from 'lucide-react'
 import { Button, Card, Dropdown, Empty, MenuItem } from '@/components/ui'
@@ -96,7 +97,9 @@ export function InvoiceView() {
 
       <div className="grid grid-cols-1 2xl:grid-cols-[auto_340px] xl:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-4 sm:p-6 overflow-x-auto flex justify-center">
-          <InvoiceDocument invoice={inv} company={company} project={project} payUrl={link} authorization={wa ? { number: wa.number, signed_at: wa.signed_at } : null} />
+          <FitWidth>
+            <InvoiceDocument invoice={inv} company={company} project={project} payUrl={link} authorization={wa ? { number: wa.number, signed_at: wa.signed_at } : null} />
+          </FitWidth>
         </div>
 
         <div className="no-print space-y-4 xl:sticky xl:top-[72px]">
