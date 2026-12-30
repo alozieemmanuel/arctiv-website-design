@@ -163,7 +163,7 @@ export function ContactPage() {
             </p>
             <div className="flex flex-wrap gap-3">
               <a
-                href="tel:4168888888"
+                href="tel:+14374762407"
                 className="inline-flex items-center gap-2 bg-copper-500 hover:bg-copper-400 text-white px-5 py-2.5 rounded-lg text-xs font-semibold transition-all duration-200"
               >
                 <Phone className="w-3.5 h-3.5" />
