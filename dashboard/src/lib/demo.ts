@@ -460,7 +460,7 @@ function verifyDocument(kind: string, id: string) {
 }
 
 function publicInvoice(token: string) {
-  const inv = state.invoices.find((i) => i.public_token === token && i.status !== 'draft')
+  const inv = state.invoices.find((i) => i.public_token === token)
   if (!inv) return null
   if (!inv.viewed_at) {
     inv.viewed_at = now()
@@ -482,7 +482,7 @@ function publicInvoice(token: string) {
 }
 
 function publicDocument(token: string) {
-  const d = state.documents.find((x) => x.public_token === token && x.status !== 'draft')
+  const d = state.documents.find((x) => x.public_token === token)
   if (!d) return null
   if (!d.viewed_at) {
     d.viewed_at = now()
@@ -588,7 +588,7 @@ export const demoBackend: Backend = {
     if (fn === 'verify_document') return verifyDocument(args.p_kind, args.p_id) as never
     if (fn === 'respond_to_estimate') {
       const inv = state.invoices.find((i) => i.public_token === args.p_token && i.kind === 'estimate')
-      if (!inv || !['sent', 'viewed'].includes(inv.status)) throw new Error('This estimate can no longer be updated')
+      if (!inv || !['draft', 'sent', 'viewed'].includes(inv.status)) throw new Error('This estimate can no longer be updated')
       inv.status = args.p_accept ? 'accepted' : 'declined'
       inv.accepted_at = now()
       inv.accepted_by = args.p_name
@@ -598,7 +598,7 @@ export const demoBackend: Backend = {
       return publicInvoice(args.p_token) as never
     }
     if (fn === 'sign_public_document') {
-      const d = state.documents.find((x) => x.public_token === args.p_token && ['sent', 'viewed'].includes(x.status))
+      const d = state.documents.find((x) => x.public_token === args.p_token && ['draft', 'sent', 'viewed'].includes(x.status))
       if (!d) throw new Error('This document is not open for signing')
       const req = requiredRoles(d)
       if (!req.includes(args.p_role)) throw new Error('Invalid signer role')
