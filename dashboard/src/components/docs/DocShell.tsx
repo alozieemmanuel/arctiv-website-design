@@ -137,13 +137,13 @@ export function DocShell({
       <footer className="relative mt-auto">
         <div className="h-[2px]" style={{ background: COPPER }} />
         <div className="px-[0.55in] py-[11px] flex items-center justify-between gap-4 text-[8px] text-white/75" style={{ background: NAVY }}>
-          <span>
+          <span className="whitespace-nowrap">
             <b className="text-white font-semibold tracking-[0.08em]">{(c.company_name || 'Arctiv').toUpperCase()}</b>
             <span className="mx-1.5 text-white/30">|</span>Emergency restoration, reconstruction &amp; renovation
             <span className="mx-1.5 text-white/30">|</span>24/7 {c.phone}
             <span className="mx-1.5 text-white/30">|</span>{wwwSite(c.website)}
           </span>
-          <span className="shrink-0">{footerNote ?? 'Page 1 of 1'}</span>
+          <span className="min-w-0 text-right">{footerNote ?? 'Page 1 of 1'}</span>
         </div>
       </footer>
     </div>
