@@ -194,9 +194,9 @@ export function VisitCard({ v, crew, project, phone, onEdit, onStatus, onOpen }:
     <Card className={cn('p-4', v.status === 'cancelled' && 'opacity-60')}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs text-ink-500">
-            <span className={cn('w-2 h-2 rounded-full', t.dot)} />{t.label}
-            <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{timeLabel(v.start_at)}{v.end_at ? ` – ${timeLabel(v.end_at)}` : ''} · {visitHours(v)} h</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-500">
+            <span className="flex items-center gap-1.5 whitespace-nowrap"><span className={cn('w-2 h-2 rounded-full', t.dot)} />{t.label}</span>
+            <span className="flex items-center gap-1 whitespace-nowrap"><Clock className="w-3 h-3" />{timeLabel(v.start_at)}{v.end_at ? ` – ${timeLabel(v.end_at)}` : ''} · {visitHours(v)} h</span>
             <span className={cn('rounded px-1.5 py-0.5 text-2xs font-semibold', v.status === 'done' ? 'bg-emerald-50 text-emerald-700' : v.status === 'in_progress' ? 'bg-copper-50 text-copper-700' : v.status === 'cancelled' ? 'bg-ink-100 text-ink-500' : 'bg-sky-50 text-sky-700')}>{VISIT_STATUS[v.status]}</span>
           </div>
           <h3 className="text-base font-semibold text-ink-900 mt-1">{v.title}</h3>

@@ -3,6 +3,7 @@ import { verifyUrl } from '@/lib/verify'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
+import { FitWidth } from '@/components/FitWidth'
 import { pdfName } from '@/lib/pdf'
 import { ArrowLeft, Camera, CalendarDays, ChevronLeft, ChevronRight, Droplets, EyeOff, FileText, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react'
 import { Button, Card, CardHeader, ComboInput, Empty, Field, IconButton, Input, Modal, Select, Switch, Textarea } from '@/components/ui'
@@ -427,7 +428,8 @@ export function DryingReport() {
         </div>
         <PdfButton variant="primary" filename={pdfName(p.job_number, 'Drying report')} />
       </div>
-      <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-4 sm:p-6 overflow-x-auto flex justify-center">
+      <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-2.5 sm:p-6 overflow-x-auto flex justify-center">
+        <FitWidth>
         <DocShell
           company={company}
           verifyUrl={verifyUrl('r', p.id)}
@@ -510,6 +512,7 @@ export function DryingReport() {
             </Section>
           )}
         </DocShell>
+        </FitWidth>
       </div>
     </>
   )
