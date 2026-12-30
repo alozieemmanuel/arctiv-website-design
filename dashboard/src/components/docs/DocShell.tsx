@@ -67,7 +67,7 @@ export function DocShell({
       </div>
 
       {/* letterhead */}
-      <header className="relative px-[0.55in] pt-[0.55in]">
+      <header className="relative px-[0.55in] pt-[0.8in]">
         <div className="flex items-center justify-between gap-6">
           <div className="flex items-center gap-3.5 shrink-0">
             <img src={logo} alt="Arctiv" className="w-[50px] h-[50px] object-contain" />
