@@ -55,10 +55,14 @@ export function InvoiceView() {
   const srcEst = inv.source_estimate_id ? invoices.find((i) => i.id === inv.source_estimate_id) : undefined
 
   const copyLink = async () => {
-    if (inv.status === 'draft') await db.update('invoices', inv.id, { status: 'sent', sent_at: new Date().toISOString() })
     await navigator.clipboard.writeText(link)
+    toast.success('Client link copied', { description: inv.status === 'draft' ? 'Still a draft, so opening it is not recorded as a client view. Use Mark as sent once the client has it.' : undefined })
+  }
+  /** For documents shared outside the hub (PDF, WhatsApp, own email): from now on, the client's first view is recorded. */
+  const markSent = async () => {
+    await db.update('invoices', inv.id, { status: 'sent', sent_at: new Date().toISOString() })
     invalidate('invoices')
-    toast.success('Client link copied', { description: inv.status === 'draft' ? `${label} marked as sent` : undefined })
+    toast.success(`${label} marked as sent`, { description: 'The client’s first view will now be recorded.' })
   }
   const duplicate = async () => {
     const { id: _i, number: _n, public_token: _p, created_at: _c, sent_at: _s, viewed_at: _v, paid_at: _pa, accepted_at: _a, accepted_by: _ab, acceptance_signature: _as, ...rest } = inv
@@ -80,8 +84,9 @@ export function InvoiceView() {
           <PdfButton filename={pdfName(inv.number, inv.bill_to?.name)}>PDF</PdfButton>
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/${inv.id}/edit`)} disabled={inv.status === 'void'}>Edit</Button>
           <div className="sm:order-last">
-            <Dropdown trigger={<Button variant="secondary" className="px-2"><MoreHorizontal className="w-4 h-4" /></Button>}>
-              <MenuItem icon={<Link2 className="w-4 h-4" />} onClick={copyLink}>Copy client link</MenuItem>
+            <Dropdown className="max-sm:-right-20" trigger={<Button variant="secondary" className="px-2"><MoreHorizontal className="w-4 h-4" /></Button>}>
+              {inv.status === 'draft' && <MenuItem icon={<CheckCircle2 className="w-4 h-4" />} onClick={markSent}>Mark as sent</MenuItem>}
+            <MenuItem icon={<Link2 className="w-4 h-4" />} onClick={copyLink}>Copy client link</MenuItem>
               <MenuItem icon={<ExternalLink className="w-4 h-4" />} onClick={() => window.open(link, '_blank')}>Open client view</MenuItem>
               {!isEst && inv.balance > 0 && inv.sent_at && <MenuItem icon={<BellRing className="w-4 h-4" />} onClick={() => setSend('reminder')}>Send reminder</MenuItem>}
               <MenuItem icon={<Copy className="w-4 h-4" />} onClick={duplicate}>Duplicate</MenuItem>
