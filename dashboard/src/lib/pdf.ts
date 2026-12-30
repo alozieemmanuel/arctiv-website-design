@@ -31,6 +31,50 @@ async function sameOriginImages(page: HTMLElement): Promise<() => void> {
   return () => swapped.forEach(([img, src]) => img.setAttribute('src', src))
 }
 
+/**
+ * The fonts the document uses, basic Latin letters only, as embeddable CSS. The page loads every language
+ * variant of four font families (~50 files); packing all of them into the capture made it too large for
+ * phone browsers, which then refused to draw it. This keeps the handful the document needs (~10 files).
+ */
+async function lightFontCss(page: HTMLElement): Promise<string> {
+  const used = new Set<string>()
+  for (const el of [page, ...Array.from(page.querySelectorAll<HTMLElement>('*'))]) {
+    const fam = getComputedStyle(el).fontFamily.split(',')[0]?.replace(/["']/g, '').trim()
+    if (fam) used.add(fam.toLowerCase())
+  }
+  const faces: CSSFontFaceRule[] = []
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList
+    try {
+      rules = sheet.cssRules
+    } catch {
+      continue
+    }
+    for (const r of Array.from(rules)) {
+      if (!(r instanceof CSSFontFaceRule)) continue
+      const fam = r.style.getPropertyValue('font-family').replace(/["']/g, '').trim().toLowerCase()
+      const range = r.style.getPropertyValue('unicode-range').replace(/\s/g, '').toUpperCase()
+      if (used.has(fam) && (!range || /(^|,)U\+0+-0*FF(,|$)/.test(range))) faces.push(r)
+    }
+  }
+  const css = await Promise.all(
+    faces.map(async (r) => {
+      const m = r.style.getPropertyValue('src').match(/url\(["']?([^"')]+)["']?\)/)
+      if (!m) return ''
+      const url = new URL(m[1], r.parentStyleSheet?.href ?? location.href).href
+      const blob = await (await fetch(url)).blob()
+      const data = await new Promise<string>((ok, bad) => {
+        const fr = new FileReader()
+        fr.onload = () => ok(String(fr.result))
+        fr.onerror = bad
+        fr.readAsDataURL(blob)
+      })
+      return r.cssText.replace(m[0], `url(${data})`)
+    }),
+  )
+  return css.join('\n')
+}
+
 /** Where to cut between pages: the last row or block that ends before each page's bottom. */
 function pageBreaks(page: HTMLElement, pagePx: number, totalPx: number, scale: number): number[] {
   const top = page.getBoundingClientRect().top
@@ -73,6 +117,7 @@ export async function downloadPdf(filename: string, root: ParentNode = document)
   try {
     const width = page.offsetWidth
     const height = page.scrollHeight
+    const fontEmbedCSS = await lightFontCss(page).catch(() => '')
     const opts = {
       pixelRatio: 2,
       backgroundColor: '#ffffff',
@@ -83,8 +128,28 @@ export async function downloadPdf(filename: string, root: ParentNode = document)
       filter: (n: HTMLElement) => !(n.classList?.contains('no-print') || n.dataset?.pdfSkip !== undefined),
     }
     // Safari sometimes leaves images blank on the first capture; a second pass fixes it.
-    if (/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await toCanvas(page, opts)
-    const canvas = await toCanvas(page, opts)
+    const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
+    // Phones have less memory for this: if a capture fails, try again smaller, then without embedded fonts.
+    const attempts = [
+      { ...opts, fontEmbedCSS: fontEmbedCSS || undefined, skipFonts: !fontEmbedCSS },
+      { ...opts, pixelRatio: 1.5, fontEmbedCSS: fontEmbedCSS || undefined, skipFonts: !fontEmbedCSS },
+      { ...opts, pixelRatio: 1.5, skipFonts: true },
+    ]
+    let canvas: HTMLCanvasElement | null = null
+    let lastError: unknown
+    for (const a of attempts) {
+      try {
+        if (safari) await toCanvas(page, a)
+        const c = await toCanvas(page, a)
+        if (c.width > 0 && c.height > 0) {
+          canvas = c
+          break
+        }
+      } catch (e) {
+        lastError = e
+      }
+    }
+    if (!canvas) throw lastError instanceof Error ? lastError : new Error(lastError instanceof Event ? `image ${lastError.type}` : String(lastError ?? 'capture failed'))
 
     const scale = 1 // the copy is laid out at full size
     const pxPerMm = width / A4_W
