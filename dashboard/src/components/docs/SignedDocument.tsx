@@ -2,7 +2,7 @@ import type { Doc, PublicCompany, Signature } from '@/lib/types'
 import { fmtDate } from '@/lib/format'
 import { FIELD_LABEL, clientRoles, propertyType, roleLabel, type PartyField } from '@/lib/propertyTypes'
 import { verifyUrl } from '@/lib/verify'
-import { Clause, DCheck, DField, DocShell, Seal, Section, SignBlock } from './DocShell'
+import { Clause, DCheck, DField, DocShell, Section, SignBlock } from './DocShell'
 
 /** Every signature line on a document: client roles first, Arctiv countersigns last. */
 export function docRoles(doc: Pick<Doc, 'kind' | 'variant' | 'data'>) {
@@ -162,7 +162,6 @@ function Certificate(p: Props) {
       eyebrow="Completion & direction of payment"
       title="Certificate of Satisfaction and Direction of Payment"
       subtitle={pt.label}
-      seal={<Seal />}
       meta={[
         { label: 'Certificate #', value: doc.number || 'Draft' },
         { label: 'Completed', value: d.date_completed || '—' },

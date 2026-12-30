@@ -441,7 +441,7 @@ export function DryingReport() {
             { label: 'Report date', value: fmtDate(today()) },
           ]}
           highlight={{ label: 'Status', value: allDry ? 'Dry standard met' : 'Drying in progress', tone: allDry ? 'green' : 'copper' }}
-          footerNote="Readings taken with calibrated moisture meters and thermo-hygrometer"
+          footerNote="Calibrated moisture meter & thermo-hygrometer"
         >
           <Section n={1} title="Job">
             <div className="grid grid-cols-3 gap-x-5 text-[10px] leading-[1.6]">
