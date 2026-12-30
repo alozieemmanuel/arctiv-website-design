@@ -4,6 +4,7 @@ import type { Invoice, PublicCompany } from '@/lib/types'
 import { fmtDate, money } from '@/lib/format'
 import { lineTotal } from '@/lib/calc'
 import { Clause, DocShell, QrCode, SignatureMark } from './DocShell'
+import { verifyUrl } from '@/lib/verify'
 
 const NAVY = '#0B1F3A'
 const COPPER = '#C77B30'
@@ -56,6 +57,7 @@ export function InvoiceDocument({
   return (
     <DocShell
       company={company}
+      verifyUrl={verifyUrl('i', inv.id)}
       eyebrow={isEst ? 'Proposal & scope of work' : 'Tax invoice'}
       title={isEst ? 'Estimate' : 'Invoice'}
       meta={[

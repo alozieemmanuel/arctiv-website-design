@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { verifyUrl } from '@/lib/verify'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
@@ -429,6 +430,7 @@ export function DryingReport() {
       <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-4 sm:p-6 overflow-x-auto flex justify-center">
         <DocShell
           company={company}
+          verifyUrl={verifyUrl('r', p.id)}
           eyebrow="Water mitigation"
           title="Drying Report"
           subtitle={p.name}

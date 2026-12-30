@@ -1,0 +1,2 @@
+# Short address printed in the "Verify" QR code on documents → the verification page
+/v/:code  /dashboard/verify/:code  302

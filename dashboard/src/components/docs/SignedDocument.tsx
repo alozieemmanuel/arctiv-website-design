@@ -1,6 +1,7 @@
 import type { Doc, PublicCompany, Signature } from '@/lib/types'
 import { fmtDate } from '@/lib/format'
 import { FIELD_LABEL, clientRoles, propertyType, roleLabel, type PartyField } from '@/lib/propertyTypes'
+import { verifyUrl } from '@/lib/verify'
 import { Clause, DCheck, DField, DocShell, Seal, Section, SignBlock } from './DocShell'
 
 /** Every signature line on a document: client roles first, Arctiv countersigns last. */
@@ -78,6 +79,7 @@ function WorkAuthorization(p: Props) {
   return (
     <DocShell
       company={company}
+      verifyUrl={verifyUrl('d', doc.id)}
       eyebrow="Authorization to proceed"
       title="Work Authorization"
       subtitle={pt.label}
@@ -156,6 +158,7 @@ function Certificate(p: Props) {
   return (
     <DocShell
       company={company}
+      verifyUrl={verifyUrl('d', doc.id)}
       eyebrow="Completion & direction of payment"
       title="Certificate of Satisfaction and Direction of Payment"
       subtitle={pt.label}

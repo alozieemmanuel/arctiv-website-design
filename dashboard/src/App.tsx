@@ -19,6 +19,7 @@ import { Settings } from '@/pages/Settings'
 import { PayPage } from '@/pages/public/PayPage'
 import { SignPage } from '@/pages/public/SignPage'
 import { PortalPage } from '@/pages/public/PortalPage'
+import { VerifyPage } from '@/pages/public/VerifyPage'
 import { Welcome } from '@/pages/Welcome'
 import { Schedule } from '@/pages/Schedule'
 import { Expenses } from '@/pages/Expenses'
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="/pay/:token" element={<PayPage />} />
           <Route path="/sign/:token" element={<SignPage />} />
           <Route path="/portal/:token" element={<PortalPage />} />
+          <Route path="/verify/:code" element={<VerifyPage />} />
           <Route element={<Protected />}>
             <Route index element={<Overview />} />
             <Route path="inquiries" element={<Inquiries />} />
