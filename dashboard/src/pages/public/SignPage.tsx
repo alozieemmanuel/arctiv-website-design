@@ -45,7 +45,7 @@ export function SignPage() {
   if (state === 'missing' || !data) return <PublicState title="Link not available" body="This signing link is invalid or no longer active. Please contact Arctiv for a new link." />
 
   const { document: doc, company, signatures } = data
-  const open = ['sent', 'viewed'].includes(doc.status)
+  const open = ['draft', 'sent', 'viewed'].includes(doc.status)
   const pending = data.required_roles.filter((r) => !signatures.some((s) => s.role === r))
   const pt = propertyType(doc.variant)
   const title = DOC_LABEL[doc.kind] === 'Certificate of Satisfaction' ? 'Certificate of Satisfaction and Direction of Payment' : DOC_LABEL[doc.kind]

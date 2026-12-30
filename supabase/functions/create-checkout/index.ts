@@ -12,7 +12,7 @@ serve(async (req) => {
 
     const db = admin()
     const { data: inv } = await db.from('invoices').select('*').eq('public_token', token).eq('kind', 'invoice').single()
-    if (!inv || ['draft', 'void', 'paid'].includes(inv.status)) return json({ error: 'This invoice is not payable' }, 400)
+    if (!inv || ['void', 'paid'].includes(inv.status)) return json({ error: 'This invoice is not payable' }, 400)
     const { data: company } = await db.from('company_settings').select('company_name, app_url, card_payments_enabled').eq('id', 1).single()
     if (!company?.card_payments_enabled || !inv.allow_card) return json({ error: 'Card payments are disabled for this invoice' }, 400)
 

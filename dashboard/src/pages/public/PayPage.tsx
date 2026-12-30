@@ -88,7 +88,7 @@ export function PayPage() {
   // Nothing is chosen until the client picks: no method is assumed
   const chosen = methods.find((m) => m.id === method)
   const deposit = isEst && inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
-  const canRespond = isEst && ['sent', 'viewed'].includes(inv.status)
+  const canRespond = isEst && ['draft', 'sent', 'viewed'].includes(inv.status)
 
   const payNow = async () => {
     setPaying(true)
