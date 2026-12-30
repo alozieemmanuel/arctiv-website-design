@@ -320,6 +320,7 @@ export interface Company {
   bank_account_number?: string | null
   bank_swift?: string | null
   bank_address?: string | null
+  bank_branch_phone?: string | null
   bank_instructions?: string | null
   consumer_notice?: string
   emergency_notice?: string
@@ -337,7 +338,7 @@ export interface Company {
   quo_connected_at?: string | null
 }
 
-export type PublicCompany = Pick<Company, 'company_name' | 'legal_name' | 'tagline' | 'email' | 'phone' | 'website' | 'address_line' | 'city' | 'province' | 'postal_code' | 'hst_number' | 'logo_url' | 'card_payments_enabled' | 'etransfer_enabled' | 'etransfer_email' | 'etransfer_instructions' | 'cheque_enabled' | 'cheque_payable_to' | 'consumer_notice' | 'emergency_notice' | 'bank_transfer_enabled' | 'bank_account_name' | 'bank_name' | 'bank_institution_number' | 'bank_transit_number' | 'bank_account_number' | 'bank_swift' | 'bank_address' | 'bank_instructions'>
+export type PublicCompany = Pick<Company, 'company_name' | 'legal_name' | 'tagline' | 'email' | 'phone' | 'website' | 'address_line' | 'city' | 'province' | 'postal_code' | 'hst_number' | 'logo_url' | 'card_payments_enabled' | 'etransfer_enabled' | 'etransfer_email' | 'etransfer_instructions' | 'cheque_enabled' | 'cheque_payable_to' | 'consumer_notice' | 'emergency_notice' | 'bank_transfer_enabled' | 'bank_account_name' | 'bank_name' | 'bank_institution_number' | 'bank_transit_number' | 'bank_account_number' | 'bank_swift' | 'bank_address' | 'bank_branch_phone' | 'bank_instructions'>
 
 export type VisitType = 'emergency' | 'mitigation' | 'monitoring' | 'repairs' | 'inspection' | 'other'
 export type VisitStatus = 'scheduled' | 'in_progress' | 'done' | 'cancelled'

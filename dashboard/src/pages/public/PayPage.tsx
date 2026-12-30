@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
 import { pdfName } from '@/lib/pdf'
-import { CreditCard, Lock, CheckCircle2, Copy, Landmark, FileSignature, XCircle, ShieldCheck, Loader2 } from 'lucide-react'
-import { Button, Card, Spinner } from '@/components/ui'
+import { CreditCard, Lock, CheckCircle2, Copy, Landmark, FileSignature, XCircle, ShieldCheck, Loader2, Smartphone, Mail } from 'lucide-react'
+import { Button, Card, Modal, Select, Spinner } from '@/components/ui'
 import { InvoiceDocument } from '@/components/docs/InvoiceDocument'
 import { SignDialog } from '@/components/SignaturePad'
 import { FitWidth } from '@/components/FitWidth'
 import { PublicShell, PublicState } from './PublicShell'
 import { db } from '@/lib/db'
 import { fmtDate, money } from '@/lib/format'
+import { companyAddress } from '@/components/docs/DocShell'
 import type { Invoice, PublicCompany } from '@/lib/types'
 
 interface Data {
@@ -29,6 +30,8 @@ export function PayPage() {
   const [paying, setPaying] = useState(false)
   const [approve, setApprove] = useState(false)
   const [declining, setDeclining] = useState(false)
+  const [method, setMethod] = useState<PayMethod | null>(null)
+  const [shown, setShown] = useState<PayMethod | null>(null)
   const justPaid = params.get('paid') === '1'
 
   const load = useCallback(async () => {
@@ -73,6 +76,16 @@ export function PayPage() {
   const isVoid = inv.status === 'void'
   const paid = inv.status === 'paid'
   const cardOk = !isEst && !isVoid && !paid && inv.allow_card && company.card_payments_enabled && inv.balance > 0
+  const open = !isEst && !isVoid && !paid && inv.balance > 0
+  const methods: { id: PayMethod; label: string; note: string; icon: ReactNode }[] = open
+    ? [
+        ...(cardOk ? [{ id: 'card' as const, label: 'Credit or debit card', note: 'Visa, Mastercard, Amex · secure checkout by Stripe', icon: <CreditCard className="w-4 h-4" /> }] : []),
+        ...(inv.allow_etransfer && company.etransfer_enabled && company.etransfer_email ? [{ id: 'etransfer' as const, label: 'Interac e-Transfer', note: 'From your bank app', icon: <Smartphone className="w-4 h-4" /> }] : []),
+        ...(company.bank_transfer_enabled && company.bank_account_number ? [{ id: 'bank' as const, label: 'Bank transfer / wire', note: 'Our account details appear when you continue', icon: <Landmark className="w-4 h-4" /> }] : []),
+        ...(company.cheque_enabled ? [{ id: 'cheque' as const, label: 'Cheque', note: `Payable to ${company.cheque_payable_to || company.company_name}`, icon: <Mail className="w-4 h-4" /> }] : []),
+      ]
+    : []
+  const chosen = methods.find((m) => m.id === method) ?? methods[0]
   const deposit = isEst && inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
   const canRespond = isEst && ['sent', 'viewed'].includes(inv.status)
 
@@ -92,10 +105,25 @@ export function PayPage() {
     db.invoke('public-notify', { token, kind: 'estimate' }).catch(() => {})
   }
 
-  const payButton = cardOk ? (
-    <button onClick={payNow} disabled={paying} className="w-full flex items-center justify-center gap-2 h-10 rounded-[8px] bg-navy-900 hover:bg-navy-800 text-white text-[12px] font-bold tracking-[0.08em] transition shadow-[0_6px_16px_-6px_rgba(11,31,58,.5)] disabled:opacity-70">
-      {paying ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />} PAY NOW · {money(inv.balance)}
-    </button>
+  const goPay = () => {
+    if (!chosen) return
+    if (chosen.id === 'card') return payNow()
+    setShown(chosen.id)
+  }
+  // A dropdown of the ways this invoice can be paid, then Pay now: card goes to Stripe, the others show their details.
+  const chooser = methods.length ? (
+    <div className="space-y-2">
+      <label className="block">
+        <span className="block text-[10.5px] font-semibold text-ink-600 mb-1">Choose how to pay</span>
+        <Select aria-label="Payment method" value={chosen?.id} onChange={(e) => setMethod(e.target.value as PayMethod)} className="h-10 text-[13px] bg-white">
+          {methods.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </Select>
+      </label>
+      <button onClick={goPay} disabled={paying} className="w-full flex items-center justify-center gap-2 h-10 rounded-[8px] bg-navy-900 hover:bg-navy-800 text-white text-[12px] font-bold tracking-[0.08em] transition shadow-[0_6px_16px_-6px_rgba(11,31,58,.5)] disabled:opacity-70">
+        {paying ? <Loader2 className="w-4 h-4 animate-spin" /> : chosen?.icon} PAY NOW · {money(inv.balance)}
+      </button>
+      {chosen?.id === 'card' && <p className="flex items-center justify-center gap-1.5 text-2xs text-ink-400"><Lock className="w-3 h-3" />Secure checkout by Stripe</p>}
+    </div>
   ) : undefined
 
   const acceptAction = canRespond ? (
@@ -115,7 +143,7 @@ export function PayPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="print-area">
           <FitWidth>
-            <InvoiceDocument invoice={inv} company={company} project={data.project} authorization={data.authorization} payAction={payButton} acceptAction={acceptAction} />
+            <InvoiceDocument invoice={inv} company={company} project={data.project} authorization={data.authorization} payAction={chooser} acceptAction={acceptAction} />
           </FitWidth>
         </div>
 
@@ -143,47 +171,12 @@ export function PayPage() {
                 <p className="text-xs text-ink-500">{paid ? 'Paid in full' : `Amount due${inv.due_date ? ` by ${fmtDate(inv.due_date)}` : ''}`}</p>
                 <p className={`h-display text-[28px] font-bold num mt-0.5 ${paid ? 'text-emerald-600' : 'text-ink-900'}`}>{money(paid ? inv.total - inv.holdback_total : inv.balance)}</p>
                 <p className="text-xs text-ink-500">Invoice {inv.number}</p>
-                {cardOk && (
-                  <div className="mt-4">
-                    {payButton}
-                    <p className="flex items-center justify-center gap-1.5 text-2xs text-ink-400 mt-2"><Lock className="w-3 h-3" />Secure checkout by Stripe · Visa, Mastercard, Amex</p>
-                  </div>
-                )}
+                {chooser && <div className="mt-4">{chooser}</div>}
                 {paid && <p className="mt-4 flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 className="w-4 h-4" />Thank you for your payment!</p>}
               </>
             )}
             <PdfButton variant="secondary" className="w-full mt-3" filename={pdfName(company.company_name, inv.number)} />
           </Card>
-
-          {!isEst && !paid && !isVoid && inv.allow_etransfer && company.etransfer_enabled && (
-            <Card className="p-5">
-              <p className="flex items-center gap-2 text-sm font-semibold text-ink-900"><Landmark className="w-4 h-4 text-copper-500" />Pay by Interac e-Transfer</p>
-              <p className="text-xs text-ink-500 mt-1.5 leading-relaxed">{company.etransfer_instructions}</p>
-              <div className="mt-3 space-y-1.5">
-                <CopyRow label="Send to" value={company.etransfer_email ?? ''} />
-                <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
-                <CopyRow label="Message" value={inv.number} />
-              </div>
-            </Card>
-          )}
-
-          {!isEst && !paid && !isVoid && company.bank_transfer_enabled && company.bank_account_number && (
-            <Card className="p-5">
-              <p className="flex items-center gap-2 text-sm font-semibold text-ink-900"><Landmark className="w-4 h-4 text-copper-500" />Pay by bank transfer / wire</p>
-              <p className="text-xs text-ink-500 mt-1.5 leading-relaxed">{company.bank_instructions || `Send a bank transfer or wire and put ${inv.number} in the payment reference.`}</p>
-              <div className="mt-3 space-y-1.5">
-                <CopyRow label="Name" value={company.bank_account_name ?? ''} />
-                {company.bank_name && <CopyRow label="Bank" value={company.bank_name} />}
-                <CopyRow label="Institution" value={company.bank_institution_number ?? ''} />
-                <CopyRow label="Transit" value={company.bank_transit_number ?? ''} />
-                <CopyRow label="Account" value={company.bank_account_number ?? ''} />
-                {company.bank_swift && <CopyRow label="SWIFT" value={company.bank_swift} />}
-                {company.bank_address && <CopyRow label="Bank address" value={company.bank_address} />}
-                <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
-                <CopyRow label="Reference" value={inv.number} />
-              </div>
-            </Card>
-          )}
 
           {data.payments.length > 0 && (
             <Card className="p-5">
@@ -196,6 +189,51 @@ export function PayPage() {
           <p className="flex items-center justify-center gap-1.5 text-2xs text-ink-400"><ShieldCheck className="w-3 h-3" />Questions? Call {company.phone} or reply to our email.</p>
         </aside>
       </div>
+
+      <Modal open={!!shown} onClose={() => setShown(null)} width="max-w-md"
+        title={shown === 'bank' ? 'Wire transfer details' : shown === 'etransfer' ? 'Pay by Interac e-Transfer' : 'Pay by cheque'}
+        subtitle={`Invoice ${inv.number} · ${money(inv.balance)} due`}>
+            {open && shown === 'etransfer' && (
+              <div>
+                {company.etransfer_instructions && <p className="text-xs text-ink-500 mt-1.5 leading-relaxed">{company.etransfer_instructions}</p>}
+                <div className="space-y-1.5">
+                  <CopyRow label="Send to" value={company.etransfer_email ?? ''} />
+                  <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
+                  <CopyRow label="Message" value={inv.number} />
+                </div>
+              </div>
+            )}
+
+            {open && shown === 'bank' && (
+              <div>
+                <div className="space-y-1.5">
+                  {([
+                    ['Account name', company.bank_account_name],
+                    ['Address', company.address_line ? companyAddress(company) : ''],
+                    ['Bank name', company.bank_name],
+                    ['Account number', [company.bank_transit_number, company.bank_account_number].filter(Boolean).join(' ')],
+                    ['Branch address', company.bank_address],
+                    ['Branch phone', company.bank_branch_phone],
+                    ['SWIFT BIC', company.bank_swift],
+                  ] as const).filter(([, v]) => v).map(([k, v]) => <CopyRow key={k} label={k} value={v ?? ''} />)}
+                  <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
+                  <CopyRow label="Reference" value={inv.number} />
+                </div>
+                <p className="text-2xs text-ink-500 mt-2.5 leading-relaxed">Please put {inv.number} in the payment reference so we can match your payment.</p>
+              </div>
+            )}
+
+            {open && shown === 'cheque' && (
+              <div>
+                <div className="space-y-1.5">
+                  <CopyRow label="Payable to" value={company.cheque_payable_to || company.company_name} />
+                  {company.address_line && <CopyRow label="Mail to" value={companyAddress(company)} />}
+                  <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
+                  <CopyRow label="Memo" value={inv.number} />
+                </div>
+              </div>
+            )}
+      </Modal>
 
       <SignDialog
         open={approve}
@@ -218,11 +256,13 @@ export function PayPage() {
   )
 }
 
+type PayMethod = 'card' | 'etransfer' | 'bank' | 'cheque'
+
 function CopyRow({ label, value, display }: { label: string; value: string; display?: string }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-lg bg-ink-50 border border-ink-150 px-2.5 py-1.5">
-      <span className="text-2xs text-ink-500 w-20 shrink-0">{label}</span>
-      <span className="text-xs font-medium text-ink-900 truncate flex-1">{display ?? value}</span>
+      <span className="text-2xs text-ink-500 w-24 shrink-0">{label}</span>
+      <span className="text-xs font-medium text-ink-900 break-words min-w-0 flex-1">{display ?? value}</span>
       <button onClick={() => { navigator.clipboard.writeText(value); toast.success('Copied') }} className="text-ink-400 hover:text-copper-600"><Copy className="w-3.5 h-3.5" /></button>
     </div>
   )

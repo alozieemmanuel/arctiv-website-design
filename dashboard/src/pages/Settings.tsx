@@ -176,7 +176,7 @@ export function Settings() {
                     <Field label="Instructions"><Textarea rows={2} value={f.etransfer_instructions ?? ''} onChange={set('etransfer_instructions')} /></Field>
                   </div>
                 )}
-                <Switch checked={!!f.bank_transfer_enabled} onChange={flag('bank_transfer_enabled')} label="Bank transfer / wire" description="Shows your bank details on unpaid invoices and the Pay Now page" />
+                <Switch checked={!!f.bank_transfer_enabled} onChange={flag('bank_transfer_enabled')} label="Bank transfer / wire" description="Adds a wire transfer details page to unpaid invoices and shows the details on the Pay Now page" />
                 {f.bank_transfer_enabled && (
                   <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
                     <Field label="Account name" required className="col-span-2 sm:col-span-3"><Input value={f.bank_account_name ?? ''} onChange={set('bank_account_name')} placeholder="Legal name on the account" /></Field>
@@ -184,8 +184,9 @@ export function Settings() {
                     <Field label="Institution #" required className="col-span-1 sm:col-span-1"><Input inputMode="numeric" value={f.bank_institution_number ?? ''} onChange={set('bank_institution_number')} placeholder="004" className="font-mono" /></Field>
                     <Field label="Transit #" required className="col-span-1 sm:col-span-2"><Input inputMode="numeric" value={f.bank_transit_number ?? ''} onChange={set('bank_transit_number')} placeholder="12345" className="font-mono" /></Field>
                     <Field label="Account #" required className="col-span-2 sm:col-span-3"><Input inputMode="numeric" value={f.bank_account_number ?? ''} onChange={set('bank_account_number')} className="font-mono" /></Field>
-                    <Field label="SWIFT / BIC" hint="For international wires" className="col-span-2 sm:col-span-2"><Input value={f.bank_swift ?? ''} onChange={set('bank_swift')} className="font-mono uppercase" /></Field>
-                    <Field label="Bank address" hint="For wires" className="col-span-2 sm:col-span-4"><Input value={f.bank_address ?? ''} onChange={set('bank_address')} /></Field>
+                    <Field label="SWIFT / BIC" hint="For wires" className="col-span-2 sm:col-span-2"><Input value={f.bank_swift ?? ''} onChange={set('bank_swift')} className="font-mono uppercase" /></Field>
+                    <Field label="Branch phone" className="col-span-2 sm:col-span-4"><Input type="tel" value={f.bank_branch_phone ?? ''} onChange={set('bank_branch_phone')} /></Field>
+                    <Field label="Branch address" className="col-span-2 sm:col-span-6"><Input value={f.bank_address ?? ''} onChange={set('bank_address')} /></Field>
                     <Field label="Instructions" className="col-span-2 sm:col-span-6"><Textarea rows={2} value={f.bank_instructions ?? ''} onChange={set('bank_instructions')} placeholder="Please put the invoice number in the payment reference." /></Field>
                   </div>
                 )}
