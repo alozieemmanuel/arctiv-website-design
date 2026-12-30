@@ -462,7 +462,7 @@ function verifyDocument(kind: string, id: string) {
 function publicInvoice(token: string) {
   const inv = state.invoices.find((i) => i.public_token === token)
   if (!inv) return null
-  if (!inv.viewed_at) {
+  if (!inv.viewed_at && inv.status !== 'draft') {
     inv.viewed_at = now()
     if (inv.status === 'sent') inv.status = 'viewed'
     act(inv.kind, inv.id, 'viewed', `${inv.kind === 'invoice' ? 'Invoice' : 'Estimate'} ${inv.number} was viewed by the client`)
@@ -484,7 +484,7 @@ function publicInvoice(token: string) {
 function publicDocument(token: string) {
   const d = state.documents.find((x) => x.public_token === token)
   if (!d) return null
-  if (!d.viewed_at) {
+  if (!d.viewed_at && d.status !== 'draft') {
     d.viewed_at = now()
     if (d.status === 'sent') d.status = 'viewed'
     act(d.kind, d.id, 'viewed', `${d.number} was opened by the client`)

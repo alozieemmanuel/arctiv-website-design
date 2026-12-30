@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
 import { FitWidth } from '@/components/FitWidth'
 import { pdfName } from '@/lib/pdf'
-import { Plus, ClipboardSignature, BadgeCheck, ArrowLeft, Save, Send, Pencil, Link2, ExternalLink, MoreHorizontal, Trash2, Ban, Copy, ShieldCheck } from 'lucide-react'
+import { Plus, ClipboardSignature, BadgeCheck, ArrowLeft, Save, Send, Pencil, Link2, ExternalLink, MoreHorizontal, Trash2, Ban, Copy, ShieldCheck, CheckCircle2 } from 'lucide-react'
 import { AmountInput, Button, Card, Checkbox, ComboInput, Dropdown, Empty, Field, Input, MenuItem, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Confirm, SendDialog } from '@/components/dialogs'
@@ -388,10 +388,14 @@ export function DocumentView() {
   const events = activity.filter((a) => a.entity_id === doc.id)
 
   const copyLink = async () => {
-    if (doc.status === 'draft') await db.update('documents', doc.id, { status: 'sent', sent_at: new Date().toISOString() })
     await navigator.clipboard.writeText(link)
+    toast.success('Signing link copied', { description: doc.status === 'draft' ? 'Still a draft, so opening it is not recorded as a client view. Use Mark as sent once the client has it.' : undefined })
+  }
+  /** For documents shared outside the hub: from now on, the client's first view is recorded. */
+  const markSent = async () => {
+    await db.update('documents', doc.id, { status: 'sent', sent_at: new Date().toISOString() })
     invalidate('documents')
-    toast.success('Signing link copied')
+    toast.success(`${doc.number} marked as sent`, { description: 'The client’s first view will now be recorded.' })
   }
 
   return (
@@ -407,6 +411,7 @@ export function DocumentView() {
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/${m.path}/${doc.id}/edit`)} disabled={doc.status === 'signed' || doc.status === 'void'}>Edit</Button>
           {doc.status !== 'signed' && doc.status !== 'void' && <Button variant="accent" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setSend(true)}>{doc.sent_at ? 'Resend' : 'Send for signature'}</Button>}
           <Dropdown trigger={<Button className="px-2"><MoreHorizontal className="w-4 h-4" /></Button>}>
+            {doc.status === 'draft' && <MenuItem icon={<CheckCircle2 className="w-4 h-4" />} onClick={markSent}>Mark as sent</MenuItem>}
             <MenuItem icon={<Link2 className="w-4 h-4" />} onClick={copyLink}>Copy signing link</MenuItem>
             <MenuItem icon={<ExternalLink className="w-4 h-4" />} onClick={() => window.open(link, '_blank')}>Open client view</MenuItem>
             <MenuItem icon={<Copy className="w-4 h-4" />} onClick={async () => { const row = await db.insert('documents', { kind: doc.kind, variant: doc.variant, client_id: doc.client_id, project_id: doc.project_id, data: doc.data, status: 'draft' }); invalidate('documents'); nav(`/${m.path}/${row.id}/edit`) }}>Duplicate</MenuItem>
