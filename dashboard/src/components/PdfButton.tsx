@@ -18,7 +18,8 @@ export function PdfButton({ filename, children = 'Download PDF', ...p }: { filen
           await downloadPdf(filename)
         } catch (e) {
           console.error(e)
-          toast.error('Could not create the PDF here. Opening print instead: choose "Save as PDF".')
+          const why = e instanceof Error ? e.message : String(e)
+          toast.error('Could not create the PDF here. Opening print instead: choose "Save as PDF".', { description: why.slice(0, 140) })
           window.print()
         } finally {
           setBusy(false)

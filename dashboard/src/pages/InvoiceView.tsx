@@ -76,27 +76,31 @@ export function InvoiceView() {
           <h1 className="h-display text-[19px] font-bold text-ink-900 flex items-center gap-2.5">{label} {inv.number} <StatusBadge status={status} /></h1>
           <p className="text-sm text-ink-500 mt-1">{inv.bill_to?.name}{project ? ` · ${project.job_number}` : ''}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <PdfButton filename={pdfName(inv.number, inv.bill_to?.name)}>PDF</PdfButton>
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/${inv.id}/edit`)} disabled={inv.status === 'void'}>Edit</Button>
+          <div className="sm:order-last">
+            <Dropdown trigger={<Button variant="secondary" className="px-2"><MoreHorizontal className="w-4 h-4" /></Button>}>
+              <MenuItem icon={<Link2 className="w-4 h-4" />} onClick={copyLink}>Copy client link</MenuItem>
+              <MenuItem icon={<ExternalLink className="w-4 h-4" />} onClick={() => window.open(link, '_blank')}>Open client view</MenuItem>
+              {!isEst && inv.balance > 0 && inv.sent_at && <MenuItem icon={<BellRing className="w-4 h-4" />} onClick={() => setSend('reminder')}>Send reminder</MenuItem>}
+              <MenuItem icon={<Copy className="w-4 h-4" />} onClick={duplicate}>Duplicate</MenuItem>
+              {inv.status !== 'void' && <MenuItem icon={<Ban className="w-4 h-4" />} onClick={() => setConfirm('void')}>Void</MenuItem>}
+              <MenuItem icon={<Trash2 className="w-4 h-4" />} danger onClick={() => setConfirm('delete')}>Delete</MenuItem>
+            </Dropdown>
+          </div>
+          <div className="basis-full h-0 sm:hidden" aria-hidden />
           {isEst && ['accepted', 'sent', 'viewed'].includes(inv.status) && (
-            <Button variant={hasSchedule ? 'secondary' : 'primary'} icon={<ArrowRightLeft className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/new?from=${inv.id}`)}>{hasSchedule ? 'Bill in full' : 'Convert to invoice'}</Button>
+            <Button className="max-sm:flex-1" variant={hasSchedule ? 'secondary' : 'primary'} icon={<ArrowRightLeft className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/new?from=${inv.id}`)}>{hasSchedule ? 'Bill in full' : 'Convert to invoice'}</Button>
           )}
-          {!isEst && inv.balance > 0 && inv.status !== 'void' && <Button variant="primary" icon={<Wallet className="w-3.5 h-3.5" />} onClick={() => setPay(true)}>Record payment</Button>}
-          {canSend && <Button variant="accent" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setSend('invoice')}>{inv.sent_at ? 'Resend' : 'Send'}</Button>}
-          <Dropdown trigger={<Button variant="secondary" className="px-2"><MoreHorizontal className="w-4 h-4" /></Button>}>
-            <MenuItem icon={<Link2 className="w-4 h-4" />} onClick={copyLink}>Copy client link</MenuItem>
-            <MenuItem icon={<ExternalLink className="w-4 h-4" />} onClick={() => window.open(link, '_blank')}>Open client view</MenuItem>
-            {!isEst && inv.balance > 0 && inv.sent_at && <MenuItem icon={<BellRing className="w-4 h-4" />} onClick={() => setSend('reminder')}>Send reminder</MenuItem>}
-            <MenuItem icon={<Copy className="w-4 h-4" />} onClick={duplicate}>Duplicate</MenuItem>
-            {inv.status !== 'void' && <MenuItem icon={<Ban className="w-4 h-4" />} onClick={() => setConfirm('void')}>Void</MenuItem>}
-            <MenuItem icon={<Trash2 className="w-4 h-4" />} danger onClick={() => setConfirm('delete')}>Delete</MenuItem>
-          </Dropdown>
+          {!isEst && inv.balance > 0 && inv.status !== 'void' && <Button className="max-sm:flex-1" variant="primary" icon={<Wallet className="w-3.5 h-3.5" />} onClick={() => setPay(true)}>Record payment</Button>}
+          {canSend && <Button className="max-sm:flex-1" variant="accent" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setSend('invoice')}>{inv.sent_at ? 'Resend' : 'Send'}</Button>}
+
         </div>
       </div>
 
       <div className="grid grid-cols-1 2xl:grid-cols-[auto_340px] xl:grid-cols-[1fr_320px] gap-5 items-start">
-        <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-4 sm:p-6 overflow-x-auto flex justify-center">
+        <div className="print-area bg-ink-50 border border-ink-150 rounded-2xl p-2.5 sm:p-6 overflow-x-auto flex justify-center">
           <FitWidth>
             <InvoiceDocument invoice={inv} company={company} project={project} payUrl={link} authorization={wa ? { number: wa.number, signed_at: wa.signed_at } : null} />
           </FitWidth>

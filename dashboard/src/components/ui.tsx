@@ -32,7 +32,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
         'inline-flex items-center justify-center gap-1.5 font-medium rounded-lg transition-all whitespace-nowrap select-none disabled:opacity-50 disabled:pointer-events-none active:scale-[.98]',
         size === 'xs' && 'h-7 px-2 text-xs',
         size === 'sm' && 'h-8 px-3 text-sm',
-        size === 'md' && 'h-9 px-4 text-sm',
+        size === 'md' && 'h-9 px-3 sm:px-4 text-[13px] sm:text-sm',
         variants[variant],
         className,
       )}
@@ -294,7 +294,7 @@ export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDiv
 }
 export function CardHeader({ title, subtitle, action, className }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex items-center justify-between gap-3 px-4 pt-3.5 pb-3', className)}>
+    <div className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-3.5 pb-3', className)}>
       <div className="min-w-0">
         <h3 className="text-sm font-semibold text-ink-900">{title}</h3>
         {subtitle && <p className="text-xs text-ink-500 mt-0.5">{subtitle}</p>}
