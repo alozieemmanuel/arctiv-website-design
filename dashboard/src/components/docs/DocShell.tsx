@@ -25,6 +25,7 @@ export function DocShell({
   meta,
   highlight,
   seal,
+  verifyUrl,
   children,
   className,
   footerNote,
@@ -36,6 +37,8 @@ export function DocShell({
   meta?: { label: string; value: ReactNode }[]
   highlight?: { label: string; value: ReactNode; tone?: 'copper' | 'green' }
   seal?: ReactNode
+  /** Adds a small "Scan to verify" QR code to the letterhead that opens this document's verification page */
+  verifyUrl?: string
   children: ReactNode
   className?: string
   footerNote?: string
@@ -59,11 +62,19 @@ export function DocShell({
               <div className="text-[7.5px] font-bold tracking-[0.22em] uppercase mt-[6px]" style={{ color: COPPER }}>{c.tagline || 'Restoration · Reconstruction · Renovation'}</div>
             </div>
           </div>
-          <div className="text-right text-[8.5px] leading-[1.7] text-ink-500">
-            <div className="font-semibold text-[9px]" style={{ color: NAVY }}>{c.legal_name || c.company_name || 'Arctiv'}</div>
-            <div>{companyAddress(c)}</div>
-            <div>{[c.phone, c.email].filter(Boolean).join('  ·  ')}</div>
-            <div>{c.website || 'arctiv.ca'}{c.hst_number ? `  ·  HST ${c.hst_number}` : ''}</div>
+          <div className="flex items-center gap-3">
+            <div className="text-right text-[8.5px] leading-[1.7] text-ink-500">
+              <div className="font-semibold text-[9px]" style={{ color: NAVY }}>{c.legal_name || c.company_name || 'Arctiv'}</div>
+              <div>{companyAddress(c)}</div>
+              <div>{[c.phone, c.email].filter(Boolean).join('  ·  ')}</div>
+              <div>{c.website || 'arctiv.ca'}{c.hst_number ? `  ·  HST ${c.hst_number}` : ''}</div>
+            </div>
+            {verifyUrl && (
+              <a href={verifyUrl} className="shrink-0 flex flex-col items-center" title="Scan to verify this document">
+                <QrCode value={verifyUrl} size={46} level="L" />
+                <span className="text-[5.5px] font-bold uppercase tracking-[0.14em] text-ink-400 leading-none mt-[1px]">Verify</span>
+              </a>
+            )}
           </div>
         </div>
         <div className="mt-[16px] h-[3px] flex">
@@ -231,16 +242,16 @@ export function Seal({ top = 'ARCTIV · WORK COMPLETED', size = 76 }: { top?: st
 }
 
 /** QR code (SVG) for a URL, e.g. the invoice's Pay Now link. */
-export function QrCode({ value, size = 76 }: { value: string; size?: number }) {
+export function QrCode({ value, size = 76, level = 'M' }: { value: string; size?: number; level?: 'L' | 'M' }) {
   const path = useMemo(() => {
-    const qr = qrcode(0, 'M')
+    const qr = qrcode(0, level)
     qr.addData(value)
     qr.make()
     const n = qr.getModuleCount()
     let d = ''
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c},${r}h1v1h-1z`
     return { d, n }
-  }, [value])
+  }, [value, level])
   return (
     <svg width={size} height={size} viewBox={`-1 -1 ${path.n + 2} ${path.n + 2}`} shapeRendering="crispEdges" aria-label="QR code">
       <rect x="-1" y="-1" width={path.n + 2} height={path.n + 2} fill="#fff" />

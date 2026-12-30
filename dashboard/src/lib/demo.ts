@@ -434,6 +434,31 @@ function requiredRoles(d: Doc) {
   return clientRoles(d.kind, d.variant, d.data)
 }
 
+function verifyDocument(kind: string, id: string) {
+  const c = publicCompany()
+  const tail = { issuer: c.legal_name || c.company_name, company: { company_name: c.company_name, phone: c.phone, email: c.email, website: c.website, logo_url: c.logo_url } }
+  const proj = (pid?: string | null) => state.projects.find((x) => x.id === pid)
+  const client = (cid?: string | null) => state.clients.find((x) => x.id === cid)?.name
+  if (kind === 'i') {
+    const i = state.invoices.find((x) => x.id === id)
+    if (!i) return null
+    const p = proj(i.project_id)
+    return clone({ type: i.kind === 'estimate' ? 'Estimate' : 'Invoice', number: i.number, issued: i.issue_date, due: i.due_date, client: i.bill_to?.name, location: p?.loss_address, job: p?.job_number, total: i.total, paid: i.amount_paid, balance: i.balance, status: i.status, kind: i.kind, ...tail })
+  }
+  if (kind === 'd') {
+    const d = state.documents.find((x) => x.id === id)
+    if (!d) return null
+    const p = proj(d.project_id)
+    return clone({ type: d.kind === 'certificate' ? 'Certificate of Satisfaction' : 'Work Authorization', number: d.number, issued: d.created_at?.slice(0, 10), signed: d.signed_at, client: client(d.client_id), location: p?.loss_address, job: p?.job_number, status: d.status, kind: d.kind, ...tail })
+  }
+  if (kind === 'r') {
+    const p = proj(id)
+    if (!p) return null
+    return clone({ type: 'Drying Report', number: p.job_number, issued: p.date_of_loss, client: client(p.client_id), location: p.loss_address, job: p.job_number, status: p.status, kind: 'drying_report', ...tail })
+  }
+  return null
+}
+
 function publicInvoice(token: string) {
   const inv = state.invoices.find((i) => i.public_token === token && i.status !== 'draft')
   if (!inv) return null
@@ -560,6 +585,7 @@ export const demoBackend: Backend = {
     const args = a as Record<string, string & boolean>
     if (fn === 'get_public_invoice') return publicInvoice(args.p_token) as never
     if (fn === 'get_public_document') return publicDocument(args.p_token) as never
+    if (fn === 'verify_document') return verifyDocument(args.p_kind, args.p_id) as never
     if (fn === 'respond_to_estimate') {
       const inv = state.invoices.find((i) => i.public_token === args.p_token && i.kind === 'estimate')
       if (!inv || !['sent', 'viewed'].includes(inv.status)) throw new Error('This estimate can no longer be updated')
