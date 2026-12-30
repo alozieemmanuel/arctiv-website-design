@@ -23,7 +23,7 @@ const company: Company = {
   tagline: 'Emergency Restoration · Reconstruction · Renovation',
   email: 'contact@arctiv.ca',
   phone: '+1 (437) 476 2407',
-  website: 'arctiv.ca',
+  website: 'www.arctiv.ca',
   address_line: '',
   city: 'Toronto',
   province: 'ON',
