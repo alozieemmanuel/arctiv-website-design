@@ -51,6 +51,7 @@ export function InvoiceDocument({
   const chequeOn = company?.cheque_enabled !== false
   const bankOn = !!company?.bank_transfer_enabled && !!company?.bank_account_number
   const co = company?.company_name || 'Arctiv'
+  const canPay = !isEst && !paid && inv.balance > 0 && (cardOn || etOn || bankOn || chequeOn)
 
   return (
     <DocShell
@@ -169,34 +170,16 @@ export function InvoiceDocument({
             <div>
               <div className="doc-label">How to pay</div>
               <div className="flex gap-3 mt-1">
-                {cardOn && payUrl && (
+                {payUrl && (
                   <div className="shrink-0 self-start rounded-[8px] border border-ink-200 p-1.5 bg-white">
                     <QrCode value={payUrl} size={70} />
                     <div className="text-[7px] text-center font-bold uppercase tracking-[0.12em] mt-0.5" style={{ color: COPPER }}>Scan to pay</div>
                   </div>
                 )}
                 <div className="space-y-1.5 text-[9.3px] text-ink-700 min-w-0">
-                  {cardOn && <PayRow icon={<CreditCard className="w-3 h-3" />} title="Card, online">Use the secure Pay Now link{payUrl ? ' or scan the code' : ''}.</PayRow>}
+                  {payUrl && <PayRow icon={<CreditCard className="w-3 h-3" />} title="Pay online">Use the Pay Now button or scan the code, then choose how you'd like to pay.</PayRow>}
                   {etOn && <PayRow icon={<Smartphone className="w-3 h-3" />} title="Interac e-Transfer">{company?.etransfer_email} · put {inv.number || 'the invoice number'} in the message.</PayRow>}
-                  {bankOn && (
-                    <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">
-                      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-[2px]">
-                        {([
-                          ['Bank name', company?.bank_name],
-                          ['Account name', company?.bank_account_name],
-                          ['Institution #', company?.bank_institution_number],
-                          ['Transit #', company?.bank_transit_number],
-                          ['Account #', company?.bank_account_number],
-                          ['Reference', inv.number || 'the invoice number'],
-                        ] as const).filter(([, v]) => v).map(([k, v]) => (
-                          <div key={k} className="contents">
-                            <dt className="text-ink-500">{k}</dt>
-                            <dd className="font-semibold num break-words" style={{ color: NAVY }}>{v}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </PayRow>
-                  )}
+                  {bankOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">Choose bank transfer on the Pay Now page to see our account details.</PayRow>}
                   {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {company?.cheque_payable_to || co}.</PayRow>}
                   {company?.email && <PayRow icon={<Mail className="w-3 h-3" />} title="Questions">{company.email}</PayRow>}
                 </div>
@@ -241,7 +224,7 @@ export function InvoiceDocument({
             </div>
           )}
           {payAction && !paid && <div className="mt-3 no-print">{payAction}</div>}
-          {!isEst && !paid && !payAction && payUrl && cardOn && (
+          {canPay && !payAction && payUrl && (
             <a href={payUrl} className="mt-3 flex items-center justify-center gap-2 h-9 rounded-[8px] text-white text-[11px] font-bold tracking-[0.1em]" style={{ background: COPPER }}>
               <CreditCard className="w-3.5 h-3.5" /> PAY NOW
             </a>
