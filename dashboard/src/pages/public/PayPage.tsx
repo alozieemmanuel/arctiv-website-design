@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
 import { pdfName } from '@/lib/pdf'
-import { CreditCard, Lock, CheckCircle2, Copy, Landmark, FileSignature, XCircle, ShieldCheck, Loader2, Smartphone, Mail } from 'lucide-react'
+import { CreditCard, Lock, CheckCircle2, Copy, Landmark, FileSignature, XCircle, ShieldCheck, Loader2, Smartphone, Mail, Wallet } from 'lucide-react'
 import { Button, Card, Modal, Select, Spinner } from '@/components/ui'
 import { InvoiceDocument } from '@/components/docs/InvoiceDocument'
 import { SignDialog } from '@/components/SignaturePad'
@@ -85,7 +85,8 @@ export function PayPage() {
         ...(company.cheque_enabled ? [{ id: 'cheque' as const, label: 'Cheque', note: `Payable to ${company.cheque_payable_to || company.company_name}`, icon: <Mail className="w-4 h-4" /> }] : []),
       ]
     : []
-  const chosen = methods.find((m) => m.id === method) ?? methods[0]
+  // Nothing is chosen until the client picks: no method is assumed
+  const chosen = methods.find((m) => m.id === method)
   const deposit = isEst && inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
   const canRespond = isEst && ['sent', 'viewed'].includes(inv.status)
 
@@ -115,12 +116,13 @@ export function PayPage() {
     <div className="space-y-2">
       <label className="block">
         <span className="block text-[10.5px] font-semibold text-ink-600 mb-1">Choose how to pay</span>
-        <Select aria-label="Payment method" value={chosen?.id} onChange={(e) => setMethod(e.target.value as PayMethod)} className="h-10 text-[13px] bg-white">
+        <Select aria-label="Payment method" value={chosen?.id ?? ''} onChange={(e) => setMethod(e.target.value as PayMethod)} className="h-10 text-[13px] bg-white">
+          <option value="" disabled>Select a payment method</option>
           {methods.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </Select>
       </label>
-      <button onClick={goPay} disabled={paying} className="w-full flex items-center justify-center gap-2 h-10 rounded-[8px] bg-navy-900 hover:bg-navy-800 text-white text-[12px] font-bold tracking-[0.08em] transition shadow-[0_6px_16px_-6px_rgba(11,31,58,.5)] disabled:opacity-70">
-        {paying ? <Loader2 className="w-4 h-4 animate-spin" /> : chosen?.icon} PAY NOW · {money(inv.balance)}
+      <button onClick={goPay} disabled={paying || !chosen} className="w-full flex items-center justify-center gap-2 h-10 rounded-[8px] bg-navy-900 hover:bg-navy-800 text-white text-[12px] font-bold tracking-[0.08em] transition shadow-[0_6px_16px_-6px_rgba(11,31,58,.5)] disabled:opacity-50 disabled:cursor-not-allowed">
+        {paying ? <Loader2 className="w-4 h-4 animate-spin" /> : chosen?.icon ?? <Wallet className="w-4 h-4" />} PAY NOW · {money(inv.balance)}
       </button>
       {chosen?.id === 'card' && <p className="flex items-center justify-center gap-1.5 text-2xs text-ink-400"><Lock className="w-3 h-3" />Secure checkout by Stripe</p>}
     </div>
