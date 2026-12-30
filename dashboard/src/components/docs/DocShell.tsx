@@ -9,6 +9,20 @@ export function companyAddress(c?: Partial<PublicCompany> | null) {
   return [c?.address_line, c?.city, [c?.province, c?.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Greater Toronto Area, Ontario'
 }
 
+/** The short brand beside the logo: "Arctiv Services Inc." → "Arctiv" (the full legal name is in the address block). */
+export function brandName(c?: Partial<PublicCompany> | null) {
+  return (c?.company_name || 'Arctiv').replace(/,?\s+(services\s+)?(inc|incorporated|ltd|limited|corp|corporation|co)\.?$/i, '').trim() || 'Arctiv'
+}
+
+/** The website's wordmark font (Montserrat SemiBold), used only for the ARCTIV name beside the logo */
+export const BRAND_FONT = "'Montserrat', 'Inter', system-ui, sans-serif"
+
+/** The website as printed: always www.arctiv.ca form */
+export function wwwSite(site?: string | null) {
+  const host = (site || 'www.arctiv.ca').replace(/^https?:\/\//, '').replace(/\/$/, '')
+  return host.startsWith('www.') ? host : `www.${host}`
+}
+
 const NAVY = '#0B1F3A'
 const COPPER = '#C77B30'
 
@@ -53,21 +67,25 @@ export function DocShell({
       </div>
 
       {/* letterhead */}
-      <header className="relative px-[0.55in] pt-[0.42in]">
+      <header className="relative px-[0.55in] pt-[0.8in]">
         <div className="flex items-center justify-between gap-6">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3.5 shrink-0">
             <img src={logo} alt="Arctiv" className="w-[50px] h-[50px] object-contain" />
-            <div>
-              <div className="h-display text-[22px] font-extrabold tracking-[0.2em] leading-none" style={{ color: NAVY }}>{(c.company_name || 'Arctiv').toUpperCase()}</div>
-              <div className="text-[7.5px] font-bold tracking-[0.22em] uppercase mt-[6px]" style={{ color: COPPER }}>{c.tagline || 'Restoration · Reconstruction · Renovation'}</div>
-            </div>
+            <div className="text-[24px] font-semibold uppercase tracking-[0.26em] leading-none" style={{ color: NAVY, fontFamily: BRAND_FONT }}>{brandName(c)}</div>
           </div>
           <div className="flex items-center gap-3">
             <div className="text-right text-[8.5px] leading-[1.7] text-ink-500">
               <div className="font-semibold text-[9px]" style={{ color: NAVY }}>{c.legal_name || c.company_name || 'Arctiv'}</div>
-              <div>{companyAddress(c)}</div>
+              {c.address_line ? (
+                <>
+                  <div>{c.address_line}</div>
+                  <div>{[c.city, [c.province, c.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</div>
+                </>
+              ) : (
+                <div>{companyAddress(c)}</div>
+              )}
               <div>{[c.phone, c.email].filter(Boolean).join('  ·  ')}</div>
-              <div>{c.website || 'arctiv.ca'}{c.hst_number ? `  ·  HST ${c.hst_number}` : ''}</div>
+              {c.hst_number && <div>HST {c.hst_number}</div>}
             </div>
             {verifyUrl && (
               <a href={verifyUrl} className="shrink-0 flex flex-col items-center" title="Scan to verify this document">
@@ -123,7 +141,7 @@ export function DocShell({
             <b className="text-white font-semibold tracking-[0.08em]">{(c.company_name || 'Arctiv').toUpperCase()}</b>
             <span className="mx-1.5 text-white/30">|</span>Emergency restoration, reconstruction &amp; renovation
             <span className="mx-1.5 text-white/30">|</span>24/7 {c.phone}
-            <span className="mx-1.5 text-white/30">|</span>{c.website || 'arctiv.ca'}
+            <span className="mx-1.5 text-white/30">|</span>{wwwSite(c.website)}
           </span>
           <span className="shrink-0">{footerNote ?? 'Page 1 of 1'}</span>
         </div>

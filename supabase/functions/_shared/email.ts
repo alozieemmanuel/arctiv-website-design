@@ -67,7 +67,7 @@ export function brandedEmail(o: {
   const name = c.company_name ?? 'Arctiv'
   const phone = c.phone ?? '+1 (437) 476 2407'
   const email = c.email ?? 'contact@arctiv.ca'
-  const site = (c.website ?? 'arctiv.ca').replace(/^https?:\/\//, '')
+  const site = (c.website ?? 'www.arctiv.ca').replace(/^https?:\/\//, '')
   const address = [c.address_line, c.city, [c.province, c.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Greater Toronto Area, Ontario'
   const logo = APP_URL ? `${APP_URL}/arctiv_logo.png` : ''
 

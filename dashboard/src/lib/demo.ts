@@ -23,7 +23,7 @@ const company: Company = {
   tagline: 'Emergency Restoration · Reconstruction · Renovation',
   email: 'contact@arctiv.ca',
   phone: '+1 (437) 476 2407',
-  website: 'arctiv.ca',
+  website: 'www.arctiv.ca',
   address_line: '',
   city: 'Toronto',
   province: 'ON',
@@ -50,7 +50,7 @@ const company: Company = {
   private_progress_pct: 40,
   private_final_pct: 10,
   default_terms_days: 15,
-  default_invoice_notes: 'Thank you for trusting Arctiv with your property.',
+  default_invoice_notes: 'Thank you for trusting Arctiv Services with your property.',
   default_invoice_terms: 'Payment is due by the date shown. Overdue balances may be subject to interest of 1.5% per month (18% per annum).',
   default_estimate_terms: 'This estimate is valid for 30 days. Pricing may change if hidden damage is discovered once work begins; any change will be approved in writing before work proceeds.',
   card_payments_enabled: true,
@@ -66,7 +66,7 @@ const company: Company = {
   etransfer_email: 'contact@arctiv.ca',
   etransfer_instructions: 'Send an Interac e-Transfer to contact@arctiv.ca and include the invoice number in the message. Auto-deposit is enabled.',
   cheque_enabled: true,
-  cheque_payable_to: 'Arctiv',
+  cheque_payable_to: 'Arctiv Services',
   consumer_notice:
     'You may cancel this agreement at any time during the period that ends ten (10) days after the day you receive a written copy of the agreement. You do not need a reason to cancel. If work begins during this period, you may be responsible for reasonable compensation for work and materials provided. To cancel, notify Arctiv in writing at contact@arctiv.ca.',
   emergency_notice:

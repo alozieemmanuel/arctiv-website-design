@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CreditCard, Lock, Landmark, Mail, Smartphone } from 'lucide-react'
+import { Lock, Landmark, Mail, Smartphone, Wallet } from 'lucide-react'
 import type { Invoice, PublicCompany } from '@/lib/types'
 import { fmtDate, money } from '@/lib/format'
 import { lineTotal } from '@/lib/calc'
@@ -179,7 +179,7 @@ export function InvoiceDocument({
                   </div>
                 )}
                 <div className="space-y-1.5 text-[9.3px] text-ink-700 min-w-0">
-                  {payUrl && <PayRow icon={<CreditCard className="w-3 h-3" />} title="Pay online">Use the Pay Now button or scan the code, then choose how you'd like to pay.</PayRow>}
+                  {payUrl && <PayRow icon={<Wallet className="w-3 h-3" />} title="Pay Now">Scan the code or use the Pay Now button, then choose {[cardOn && 'card', etOn && 'e-Transfer', bankOn && 'bank transfer', chequeOn && 'cheque'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1')}.</PayRow>}
                   {etOn && <PayRow icon={<Smartphone className="w-3 h-3" />} title="Interac e-Transfer">{company?.etransfer_email} · put {inv.number || 'the invoice number'} in the message.</PayRow>}
                   {bankOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">Choose bank transfer on the Pay Now page to see our account details.</PayRow>}
                   {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {company?.cheque_payable_to || co}.</PayRow>}
@@ -228,7 +228,7 @@ export function InvoiceDocument({
           {payAction && !paid && <div className="mt-3 no-print">{payAction}</div>}
           {canPay && !payAction && payUrl && (
             <a href={payUrl} className="mt-3 flex items-center justify-center gap-2 h-9 rounded-[8px] text-white text-[11px] font-bold tracking-[0.1em]" style={{ background: COPPER }}>
-              <CreditCard className="w-3.5 h-3.5" /> PAY NOW
+              <Wallet className="w-3.5 h-3.5" /> PAY NOW
             </a>
           )}
           {!isEst && !paid && cardOn && (
