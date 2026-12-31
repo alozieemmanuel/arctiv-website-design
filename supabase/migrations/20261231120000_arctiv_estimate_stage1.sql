@@ -85,7 +85,7 @@ end $$;
 
 -- The estimate's fingerprint: the same text the hub hashes (number, one line per item, total), first 16 hex of SHA-256
 create or replace function public.estimate_fingerprint(p_id uuid)
-returns text language sql stable security definer set search_path = public, extensions as $$
+returns text language sql stable security definer set search_path = public as $$
   select upper(regexp_replace(left(encode(sha256(convert_to(
     i.number || coalesce((
       select string_agg(E'\n' || concat_ws('|',
