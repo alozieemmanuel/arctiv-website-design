@@ -446,7 +446,7 @@ export function DryingReport() {
           footerNote="Calibrated moisture meter & thermo-hygrometer"
         >
           <Section n={1} title="Job">
-            <div className="grid grid-cols-3 gap-x-5 text-[10px] leading-[1.6]">
+            <div className="grid grid-cols-3 gap-x-5 text-[11px] leading-[1.6]">
               <div><div className="doc-label">Property</div>{p.loss_address}</div>
               <div><div className="doc-label">Client</div>{c?.name ?? '—'}</div>
               <div><div className="doc-label">Insurer / adjuster</div>{[p.insurer, p.adjuster_name].filter(Boolean).join(' · ') || '—'}</div>
@@ -456,7 +456,7 @@ export function DryingReport() {
             </div>
           </Section>
           <Section n={2} title="Equipment on site" aside="unit-days">
-            <div className="grid grid-cols-4 gap-3 text-[10px]">
+            <div className="grid grid-cols-4 gap-3 text-[11px]">
               {EQUIPMENT.map((e) => <div key={e.key} className="rounded-[6px] border border-ink-200 px-2.5 py-1.5"><div className="doc-label">{e.label}</div><div className="text-[13px] font-bold num">{eq[e.key]}</div></div>)}
             </div>
           </Section>
@@ -466,8 +466,8 @@ export function DryingReport() {
               const pts = [...new Map(rl.flatMap((l) => l.readings.map((r) => [`${r.material}|${r.location ?? ''}`, r] as const))).values()]
               return (
                 <div key={room} className="mb-3 break-inside-avoid">
-                  <div className="text-[10.5px] font-bold mb-1">{room}</div>
-                  <table className="w-full text-[9px] border-collapse">
+                  <div className="text-[12px] font-bold mb-1">{room}</div>
+                  <table className="w-full text-[10px] border-collapse">
                     <thead>
                       <tr className="border-b border-ink-300">
                         <th className="text-left py-1 pr-2 font-semibold text-ink-500">Reading</th>
@@ -493,11 +493,11 @@ export function DryingReport() {
                       })}
                     </tbody>
                   </table>
-                  {rl.some((l) => l.notes) && <div className="text-[8.8px] text-ink-600 mt-1">{rl.filter((l) => l.notes).map((l) => <div key={l.id}><b>{fmtDate(l.log_date, 'MMM d')}:</b> {l.notes}</div>)}</div>}
+                  {rl.some((l) => l.notes) && <div className="text-[10px] text-ink-600 mt-1">{rl.filter((l) => l.notes).map((l) => <div key={l.id}><b>{fmtDate(l.log_date, 'MMM d')}:</b> {l.notes}</div>)}</div>}
                 </div>
               )
             })}
-            <p className="text-[8.5px] text-ink-500">Green: at or below the dry standard (goal) taken from unaffected material. Amber: above goal.</p>
+            <p className="text-[9.5px] text-ink-500">Green: at or below the dry standard (goal) taken from unaffected material. Amber: above goal.</p>
           </Section>
           {pics.length > 0 && (
             <Section n={4} title="Photos" aside={`${pics.length} of ${photos.filter((x) => x.project_id === id).length}`}>
@@ -505,7 +505,7 @@ export function DryingReport() {
                 {pics.map((x) => (
                   <figure key={x.id} className="break-inside-avoid">
                     {urls[x.path] && <img src={urls[x.path]} alt="" className="w-full aspect-[4/3] object-cover rounded-[4px]" />}
-                    <figcaption className="text-[8px] text-ink-500 mt-0.5 truncate">{[x.room, x.caption].filter(Boolean).join(' · ') || fmtDate(x.taken_at)}</figcaption>
+                    <figcaption className="text-[9px] text-ink-500 mt-0.5 truncate">{[x.room, x.caption].filter(Boolean).join(' · ') || fmtDate(x.taken_at)}</figcaption>
                   </figure>
                 ))}
               </div>

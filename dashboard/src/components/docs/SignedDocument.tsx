@@ -30,7 +30,7 @@ function Parties({ doc, address, addressLabel }: { doc: Doc; address?: string; a
   const fields = pt.fields.filter((f) => f !== 'signing_capacity' || d.signing_capacity)
   return (
     <div className="space-y-2.5">
-      <div className="grid grid-cols-2 gap-x-5 gap-y-2.5">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-2">
         <DField label={pt.partyLabel} value={pt.partyKey === 'corporation_name' ? d.corporation_name : d.owner_names} />
         {fields.map((f) => (
           <DField key={f} label={label(f)} value={d[f] as string | undefined} />
@@ -135,7 +135,7 @@ function WorkAuthorization(p: Props) {
           <DCheck checked={d.request_direct_payment} label={<>Direction: the insurer may pay <b>{co}</b> directly or name <b>{co}</b> as a joint payee for this work.</>} />
         </div>
         {((pt.consumer && d.include_consumer_notice && company?.consumer_notice) || (emergency && company?.emergency_notice)) && (
-          <div className="mt-2.5 rounded-[6px] border-l-[3px] px-3 py-2 text-[8.8px] leading-[1.55] text-ink-700 bg-[#FBF5EE] space-y-1" style={{ borderColor: '#C77B30' }}>
+          <div className="mt-2.5 rounded-[6px] border-l-[3px] px-3 py-2 text-[10px] leading-[1.55] text-ink-700 bg-[#FBF5EE] space-y-1" style={{ borderColor: '#C77B30' }}>
             {emergency && company?.emergency_notice && <p><b style={{ color: '#0B1F3A' }}>Emergency work.</b> {company.emergency_notice}</p>}
             {pt.consumer && d.include_consumer_notice && company?.consumer_notice && <p><b style={{ color: '#0B1F3A' }}>Your right to cancel.</b> {company.consumer_notice}</p>}
           </div>
@@ -180,7 +180,7 @@ function Certificate(p: Props) {
 
       <Section n={2} title="Certificate of satisfaction">
         <div className="rounded-[8px] border border-ink-200 bg-[#F8FAFC] px-4 py-3">
-          <Clause className="text-[10.8px]">
+          <Clause className="text-[12px]">
             {pt.confirm} <b>{co}</b> has completed the restoration work at the service address above to {pt.possessive} satisfaction, and that the work area has been returned in an acceptable condition.
           </Clause>
         </div>
