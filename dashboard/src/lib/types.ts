@@ -179,7 +179,25 @@ export interface Invoice {
   acceptance_signature?: string | null
   last_reminder_at?: string | null
   reminders_enabled: boolean
+  /** Paid to someone other than the company: their details replace the company's on the invoice and the Pay Now page */
+  payee?: InvoicePayee | null
   created_at: string
+}
+
+/** The person an invoice is paid to directly, when it isn't the company. Card payment is off for these invoices. */
+export interface InvoicePayee {
+  name: string
+  /** Why, shown under "How to pay", e.g. "Reimbursement for appliances and materials he purchased" */
+  note?: string | null
+  etransfer_email?: string | null
+  bank_name?: string | null
+  institution_number?: string | null
+  transit_number?: string | null
+  account_number?: string | null
+  swift?: string | null
+  bank_address?: string | null
+  /** Accept a cheque made out to this person */
+  cheque?: boolean
 }
 
 export type PaymentMethod = 'card' | 'etransfer' | 'cheque' | 'cash' | 'insurer' | 'bank_transfer' | 'other'

@@ -12,6 +12,7 @@ import { PublicShell, PublicState } from './PublicShell'
 import { EstimateReview } from './EstimateReview'
 import { estimateXlsx, saveBlob } from '@/lib/estimateFile'
 import { verifyUrl } from '@/lib/verify'
+import { payDetails } from '@/lib/payee'
 import { db } from '@/lib/db'
 import { fmtDate, money } from '@/lib/format'
 import { companyAddress } from '@/components/docs/DocShell'
@@ -75,17 +76,19 @@ export function PayPage() {
   if (state === 'missing' || !data) return <PublicState title="Link not available" body="This document link is invalid or no longer active. Please contact Arctiv for a new link." />
 
   const { invoice: inv, company } = data
+  // Payment details: the company's, or those of the person this invoice is paid to directly
+  const pay = payDetails(company, inv)
   const isEst = inv.kind === 'estimate'
   const isVoid = inv.status === 'void'
   const paid = inv.status === 'paid'
-  const cardOk = !isEst && !isVoid && !paid && inv.allow_card && company.card_payments_enabled && inv.balance > 0
+  const cardOk = !isEst && !isVoid && !paid && inv.allow_card && pay.card_payments_enabled && inv.balance > 0
   const open = !isEst && !isVoid && !paid && inv.balance > 0
   const methods: { id: PayMethod; label: string; note: string; icon: ReactNode }[] = open
     ? [
         ...(cardOk ? [{ id: 'card' as const, label: 'Credit or debit card', note: 'Visa, Mastercard, Amex · secure checkout by Stripe', icon: <CreditCard className="w-4 h-4" /> }] : []),
-        ...(inv.allow_etransfer && company.etransfer_enabled && company.etransfer_email ? [{ id: 'etransfer' as const, label: 'Interac e-Transfer', note: 'From your bank app', icon: <Smartphone className="w-4 h-4" /> }] : []),
-        ...(company.bank_transfer_enabled && company.bank_account_number ? [{ id: 'bank' as const, label: 'Bank transfer / wire', note: 'Our account details appear when you continue', icon: <Landmark className="w-4 h-4" /> }] : []),
-        ...(company.cheque_enabled ? [{ id: 'cheque' as const, label: 'Cheque', note: `Payable to ${(company.cheque_payable_to || company.company_name || '').trim()}`, icon: <Mail className="w-4 h-4" /> }] : []),
+        ...(inv.allow_etransfer && pay.etransfer_enabled && pay.etransfer_email ? [{ id: 'etransfer' as const, label: 'Interac e-Transfer', note: 'From your bank app', icon: <Smartphone className="w-4 h-4" /> }] : []),
+        ...(pay.bank_transfer_enabled && pay.bank_account_number ? [{ id: 'bank' as const, label: 'Bank transfer / wire', note: 'Our account details appear when you continue', icon: <Landmark className="w-4 h-4" /> }] : []),
+        ...(pay.cheque_enabled ? [{ id: 'cheque' as const, label: 'Cheque', note: `Payable to ${(pay.cheque_payable_to || pay.company_name || '').trim()}`, icon: <Mail className="w-4 h-4" /> }] : []),
       ]
     : []
   // Nothing is chosen until the client picks: no method is assumed
@@ -179,6 +182,7 @@ export function PayPage() {
                 <p className="text-xs text-ink-500">{paid ? 'Paid in full' : `Amount due${inv.due_date ? ` by ${fmtDate(inv.due_date)}` : ''}`}</p>
                 <p className={`h-display text-[28px] font-bold num mt-0.5 ${paid ? 'text-emerald-600' : 'text-ink-900'}`}>{money(paid ? inv.total - inv.holdback_total : inv.balance)}</p>
                 <p className="text-xs text-ink-500">Invoice {inv.number}</p>
+                {inv.payee?.name && !paid && <p className="mt-3 text-xs text-navy-900 bg-ink-50 rounded-lg px-2.5 py-2 leading-relaxed"><b>This invoice is paid directly to {inv.payee.name}</b>, not to {(company.company_name || 'Arctiv').replace(/\.$/, '')}.{inv.payee.note ? ` ${inv.payee.note}` : ''}</p>}
                 {chooser && <div className="mt-4">{chooser}</div>}
                 {paid && <p className="mt-4 flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 className="w-4 h-4" />Thank you for your payment!</p>}
               </>
@@ -203,9 +207,9 @@ export function PayPage() {
         subtitle={`Invoice ${inv.number} · ${money(inv.balance)} due`}>
             {open && shown === 'etransfer' && (
               <div>
-                {company.etransfer_instructions && <p className="text-xs text-ink-500 mt-1.5 leading-relaxed">{company.etransfer_instructions}</p>}
+                {pay.etransfer_instructions && <p className="text-xs text-ink-500 mt-1.5 leading-relaxed">{pay.etransfer_instructions}</p>}
                 <div className="space-y-1.5">
-                  <CopyRow label="Send to" value={company.etransfer_email ?? ''} />
+                  <CopyRow label="Send to" value={pay.etransfer_email ?? ''} />
                   <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
                   <CopyRow label="Message" value={inv.number} />
                 </div>
@@ -216,13 +220,15 @@ export function PayPage() {
               <div>
                 <div className="space-y-1.5">
                   {([
-                    ['Account name', company.bank_account_name],
-                    ['Address', company.address_line ? companyAddress(company) : ''],
-                    ['Bank name', company.bank_name],
-                    ['Account number', [company.bank_transit_number, company.bank_account_number].filter(Boolean).join(' ')],
-                    ['Branch address', company.bank_address],
-                    ['Branch phone', company.bank_branch_phone],
-                    ['SWIFT BIC', company.bank_swift],
+                    ['Account name', pay.bank_account_name],
+                    // The company's address belongs to the company's account only, not to a person paid directly
+                    ['Address', !inv.payee && company.address_line ? companyAddress(company) : ''],
+                    ['Bank name', pay.bank_name],
+                    ...(inv.payee ? [['Institution number', pay.bank_institution_number] as const] : []),
+                    [inv.payee ? 'Transit and account' : 'Account number', [pay.bank_transit_number, pay.bank_account_number].filter(Boolean).join(' ')],
+                    ['Branch address', pay.bank_address],
+                    ['Branch phone', pay.bank_branch_phone],
+                    ['SWIFT BIC', pay.bank_swift],
                   ] as const).filter(([, v]) => v).map(([k, v]) => <CopyRow key={k} label={k} value={v ?? ''} />)}
                   <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
                   <CopyRow label="Reference" value={inv.number} />
@@ -234,7 +240,7 @@ export function PayPage() {
             {open && shown === 'cheque' && (
               <div>
                 <div className="space-y-1.5">
-                  <CopyRow label="Payable to" value={(company.cheque_payable_to || company.company_name || '').trim()} />
+                  <CopyRow label="Payable to" value={(pay.cheque_payable_to || pay.company_name || '').trim()} />
                   {company.address_line && <CopyRow label="Mail to" value={companyAddress(company)} />}
                   <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
                   <CopyRow label="Memo" value={inv.number} />

@@ -14,7 +14,8 @@ serve(async (req) => {
     const { data: inv } = await db.from('invoices').select('*').eq('public_token', token).eq('kind', 'invoice').single()
     if (!inv || ['void', 'paid'].includes(inv.status)) return json({ error: 'This invoice is not payable' }, 400)
     const { data: company } = await db.from('company_settings').select('company_name, app_url, card_payments_enabled').eq('id', 1).single()
-    if (!company?.card_payments_enabled || !inv.allow_card) return json({ error: 'Card payments are disabled for this invoice' }, 400)
+    // An invoice paid directly to someone else (payee) can't go through the company's card account
+    if (!company?.card_payments_enabled || !inv.allow_card || inv.payee) return json({ error: 'Card payments are disabled for this invoice' }, 400)
 
     let amount = Number(inv.balance)
     // Optional deposit: pay the deposit portion first if nothing is paid yet
