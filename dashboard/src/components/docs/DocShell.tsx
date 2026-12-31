@@ -74,8 +74,8 @@ export function DocShell({
             <div className="text-[24px] font-semibold uppercase tracking-[0.26em] leading-none" style={{ color: NAVY, fontFamily: BRAND_FONT }}>{brandName(c)}</div>
           </div>
           <div className="flex items-center gap-3">
-            <div className="text-right text-[8.5px] leading-[1.7] text-ink-500">
-              <div className="font-semibold text-[9px]" style={{ color: NAVY }}>{c.legal_name || c.company_name || 'Arctiv'}</div>
+            <div className="text-right text-[9.5px] leading-[1.7] text-ink-500">
+              <div className="font-semibold text-[10px]" style={{ color: NAVY }}>{c.legal_name || c.company_name || 'Arctiv'}</div>
               {c.address_line ? (
                 <>
                   <div>{c.address_line}</div>
@@ -90,7 +90,7 @@ export function DocShell({
             {verifyUrl && (
               <a href={verifyUrl} className="shrink-0 flex flex-col items-center" title="Scan to verify this document">
                 <QrCode value={verifyUrl} size={46} level="L" />
-                <span className="text-[5.5px] font-bold uppercase tracking-[0.14em] text-ink-400 leading-none mt-[1px]">Verify</span>
+                <span className="text-[6px] font-bold uppercase tracking-[0.14em] text-ink-400 leading-none mt-[1px]">Verify</span>
               </a>
             )}
           </div>
@@ -106,16 +106,16 @@ export function DocShell({
         <div className="flex items-start gap-4 min-w-0">
           {seal}
           <div className="min-w-0 pt-0.5">
-            {eyebrow && <div className="text-[8px] font-bold tracking-[0.24em] uppercase" style={{ color: COPPER }}>{eyebrow}</div>}
+            {eyebrow && <div className="text-[9px] font-bold tracking-[0.24em] uppercase" style={{ color: COPPER }}>{eyebrow}</div>}
             <h1 className="h-display font-extrabold leading-[1.05] tracking-[-0.02em] mt-1.5 max-w-[4.2in]" style={{ color: NAVY, fontSize: title.length > 26 ? 23 : 32 }}>{title}</h1>
-            {subtitle && <div className="text-[10px] text-ink-500 mt-1.5">{subtitle}</div>}
+            {subtitle && <div className="text-[11px] text-ink-500 mt-1.5">{subtitle}</div>}
           </div>
         </div>
         {(meta?.length || highlight) && (
           <div className="shrink-0 w-[2.55in] rounded-[10px] overflow-hidden text-white self-start" style={{ background: NAVY }}>
             <div className="px-3.5 py-2.5 space-y-[5px]">
               {meta?.map((m) => (
-                <div key={m.label} className="flex items-baseline justify-between gap-3 text-[9.5px]">
+                <div key={m.label} className="flex items-baseline justify-between gap-3 text-[10.5px]">
                   <span className="text-white/60">{m.label}</span>
                   <span className="font-semibold num text-right">{m.value}</span>
                 </div>
@@ -123,7 +123,7 @@ export function DocShell({
             </div>
             {highlight && (
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-3" style={{ background: highlight.tone === 'green' ? '#047857' : COPPER }}>
-                <span className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/90">{highlight.label}</span>
+                <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/90">{highlight.label}</span>
                 <span className="text-[17px] font-extrabold num leading-none">{highlight.value}</span>
               </div>
             )}
@@ -136,7 +136,7 @@ export function DocShell({
       {/* footer */}
       <footer className="relative mt-auto">
         <div className="h-[2px]" style={{ background: COPPER }} />
-        <div className="px-[0.55in] py-[11px] flex items-center justify-between gap-4 text-[8px] text-white/75" style={{ background: NAVY }}>
+        <div className="px-[0.55in] py-[11px] flex items-center justify-between gap-4 text-[9px] text-white/75" style={{ background: NAVY }}>
           <span className="whitespace-nowrap">
             <b className="text-white font-semibold tracking-[0.08em]">{(c.company_name || 'Arctiv').toUpperCase()}</b>
             <span className="mx-1.5 text-white/30">|</span>Emergency restoration, reconstruction &amp; renovation
@@ -153,16 +153,16 @@ export function DocShell({
 /** Numbered section heading: "01  PROPERTY & PARTIES ———" */
 export function Section({ n, title, children, className, aside }: { n?: number; title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
   return (
-    <section className={cn('mt-[18px] first:mt-0', className)}>
-      <div className="flex items-center gap-2.5 mb-[10px]">
+    <section className={cn('mt-[14px] first:mt-0', className)}>
+      <div className="flex items-center gap-2.5 mb-[8px]">
         {n !== undefined && (
-          <span className="h-[18px] min-w-[22px] px-1 rounded-[4px] text-[8.5px] font-extrabold text-white flex items-center justify-center num" style={{ background: COPPER }}>
+          <span className="h-[18px] min-w-[22px] px-1 rounded-[4px] text-[9.5px] font-extrabold text-white flex items-center justify-center num" style={{ background: COPPER }}>
             {String(n).padStart(2, '0')}
           </span>
         )}
-        <h3 className="text-[9.5px] font-extrabold uppercase tracking-[0.16em] shrink-0" style={{ color: NAVY }}>{title}</h3>
+        <h3 className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] shrink-0" style={{ color: NAVY }}>{title}</h3>
         <div className="flex-1 h-px bg-ink-200" />
-        {aside && <span className="shrink-0 text-[8.5px] text-ink-400">{aside}</span>}
+        {aside && <span className="shrink-0 text-[9.5px] text-ink-400">{aside}</span>}
       </div>
       {children}
     </section>
@@ -181,7 +181,7 @@ export function DField({ label, value, className, tall }: { label: string; value
 
 export function DCheck({ checked, label }: { checked?: boolean; label: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 text-[10.5px] text-ink-800">
+    <div className="flex items-start gap-2 text-[11.5px] text-ink-800">
       <span className={cn('mt-[1px] w-[13px] h-[13px] shrink-0 rounded-[3px] border-[1.5px] flex items-center justify-center', checked ? 'border-transparent' : 'border-ink-300 bg-white')} style={checked ? { background: NAVY } : undefined}>
         {checked && (
           <svg viewBox="0 0 12 12" className="w-2 h-2 text-white">
@@ -196,7 +196,7 @@ export function DCheck({ checked, label }: { checked?: boolean; label: ReactNode
 
 /** Short legal / explanatory paragraph. */
 export function Clause({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn('text-[10.2px] leading-[1.65] text-ink-700', className)}>{children}</p>
+  return <p className={cn('text-[11px] leading-[1.55] text-ink-700', className)}>{children}</p>
 }
 
 export function SignatureMark({ sig, className }: { sig?: Pick<Signature, 'image' | 'name'> | null; className?: string }) {
@@ -210,32 +210,32 @@ export function SignBlock({ heading, sig, showTitle, pending, onSign, note }: { 
   return (
     <div className={cn('min-w-0 rounded-[8px] border px-3 pt-2.5 pb-2', sig ? 'border-emerald-200 bg-emerald-50/40' : 'border-ink-200 bg-[#F8FAFC]')}>
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[8.5px] font-extrabold uppercase tracking-[0.12em]" style={{ color: NAVY }}>{heading}</div>
-        {sig && <span className="text-[7.5px] font-bold uppercase tracking-[0.12em] text-emerald-700">✓ E-signed</span>}
+        <div className="text-[9.5px] font-extrabold uppercase tracking-[0.12em]" style={{ color: NAVY }}>{heading}</div>
+        {sig && <span className="text-[8.5px] font-bold uppercase tracking-[0.12em] text-emerald-700">✓ E-signed</span>}
       </div>
-      {note && <div className="text-[8px] text-ink-500 mt-0.5">{note}</div>}
+      {note && <div className="text-[9px] text-ink-500 mt-0.5">{note}</div>}
       <div className="h-[48px] border-b border-ink-400 flex items-end pb-1 relative">
         {sig ? (
           <SignatureMark sig={sig} />
         ) : onSign ? (
-          <button onClick={onSign} className="no-print mb-1 inline-flex items-center gap-1.5 h-7 px-3 rounded-md text-white text-[11px] font-semibold shadow-sm hover:brightness-110" style={{ background: COPPER }}>
+          <button onClick={onSign} className="no-print mb-1 inline-flex items-center gap-1.5 h-7 px-3 rounded-md text-white text-[12px] font-semibold shadow-sm hover:brightness-110" style={{ background: COPPER }}>
             ✍ Click to sign
           </button>
         ) : pending ? (
-          <span className="text-[9px] text-ink-400 italic mb-1">Awaiting signature</span>
+          <span className="text-[10px] text-ink-400 italic mb-1">Awaiting signature</span>
         ) : null}
       </div>
-      <div className="grid grid-cols-[1fr_auto] gap-3 mt-1.5 text-[8.5px]">
+      <div className="grid grid-cols-[1fr_auto] gap-3 mt-1.5 text-[9.5px]">
         <div className="min-w-0">
-          <div className="text-ink-400 uppercase tracking-[0.08em] text-[7px] font-semibold">Name{showTitle ? ' & title' : ''}</div>
-          <div className="text-[10px] font-semibold truncate min-h-[14px]" style={{ color: NAVY }}>{sig ? `${sig.name}${showTitle && sig.title ? `, ${sig.title}` : ''}` : ''}</div>
+          <div className="text-ink-400 uppercase tracking-[0.08em] text-[8px] font-semibold">Name{showTitle ? ' & title' : ''}</div>
+          <div className="text-[11px] font-semibold truncate min-h-[14px]" style={{ color: NAVY }}>{sig ? `${sig.name}${showTitle && sig.title ? `, ${sig.title}` : ''}` : ''}</div>
         </div>
         <div className="text-right">
-          <div className="text-ink-400 uppercase tracking-[0.08em] text-[7px] font-semibold">Date</div>
-          <div className="text-[10px] font-semibold num min-h-[14px] w-[72px]" style={{ color: NAVY }}>{sig ? fmtDate(sig.signed_at, 'yyyy-MM-dd') : ''}</div>
+          <div className="text-ink-400 uppercase tracking-[0.08em] text-[8px] font-semibold">Date</div>
+          <div className="text-[11px] font-semibold num min-h-[14px] w-[72px]" style={{ color: NAVY }}>{sig ? fmtDate(sig.signed_at, 'yyyy-MM-dd') : ''}</div>
         </div>
       </div>
-      {sig && <div className="text-[7px] text-ink-400 mt-1 num">Signed electronically {fmtDate(sig.signed_at, 'yyyy-MM-dd HH:mm')} · {sig.method}</div>}
+      {sig && <div className="text-[8px] text-ink-400 mt-1 num">Signed electronically {fmtDate(sig.signed_at, 'yyyy-MM-dd HH:mm')} · {sig.method}</div>}
     </div>
   )
 }

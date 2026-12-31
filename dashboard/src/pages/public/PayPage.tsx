@@ -82,7 +82,7 @@ export function PayPage() {
         ...(cardOk ? [{ id: 'card' as const, label: 'Credit or debit card', note: 'Visa, Mastercard, Amex · secure checkout by Stripe', icon: <CreditCard className="w-4 h-4" /> }] : []),
         ...(inv.allow_etransfer && company.etransfer_enabled && company.etransfer_email ? [{ id: 'etransfer' as const, label: 'Interac e-Transfer', note: 'From your bank app', icon: <Smartphone className="w-4 h-4" /> }] : []),
         ...(company.bank_transfer_enabled && company.bank_account_number ? [{ id: 'bank' as const, label: 'Bank transfer / wire', note: 'Our account details appear when you continue', icon: <Landmark className="w-4 h-4" /> }] : []),
-        ...(company.cheque_enabled ? [{ id: 'cheque' as const, label: 'Cheque', note: `Payable to ${company.cheque_payable_to || company.company_name}`, icon: <Mail className="w-4 h-4" /> }] : []),
+        ...(company.cheque_enabled ? [{ id: 'cheque' as const, label: 'Cheque', note: `Payable to ${(company.cheque_payable_to || company.company_name || '').trim()}`, icon: <Mail className="w-4 h-4" /> }] : []),
       ]
     : []
   // Nothing is chosen until the client picks: no method is assumed
@@ -228,7 +228,7 @@ export function PayPage() {
             {open && shown === 'cheque' && (
               <div>
                 <div className="space-y-1.5">
-                  <CopyRow label="Payable to" value={company.cheque_payable_to || company.company_name} />
+                  <CopyRow label="Payable to" value={(company.cheque_payable_to || company.company_name || '').trim()} />
                   {company.address_line && <CopyRow label="Mail to" value={companyAddress(company)} />}
                   <CopyRow label="Amount" value={inv.balance.toFixed(2)} display={money(inv.balance)} />
                   <CopyRow label="Memo" value={inv.number} />

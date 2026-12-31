@@ -66,7 +66,7 @@ const company: Company = {
   etransfer_email: 'contact@arctiv.ca',
   etransfer_instructions: 'Send an Interac e-Transfer to contact@arctiv.ca and include the invoice number in the message. Auto-deposit is enabled.',
   cheque_enabled: true,
-  cheque_payable_to: 'Arctiv Services',
+  cheque_payable_to: 'Arctiv Services Inc.',
   consumer_notice:
     'You may cancel this agreement at any time during the period that ends ten (10) days after the day you receive a written copy of the agreement. You do not need a reason to cancel. If work begins during this period, you may be responsible for reasonable compensation for work and materials provided. To cancel, notify Arctiv in writing at contact@arctiv.ca.',
   emergency_notice:

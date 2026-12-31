@@ -86,20 +86,20 @@ export function InvoiceDocument({
       {/* parties */}
       <div className="grid grid-cols-3 gap-0 rounded-[10px] border border-ink-200 overflow-hidden">
         <Party label={isEst ? 'Prepared for' : 'Billed to'}>
-          <div className="text-[11.5px] font-bold" style={{ color: NAVY }}>{b.name || '—'}</div>
+          <div className="text-[12.5px] font-bold" style={{ color: NAVY }}>{b.name || '—'}</div>
           {b.contact && b.contact !== b.name && <div>Attn: {b.contact}</div>}
           {b.address && <div className="whitespace-pre-line">{b.address}</div>}
           {b.email && <div>{b.email}</div>}
           {b.phone && <div>{b.phone}</div>}
         </Party>
         <Party label="Service location" className="border-l border-ink-200">
-          <div className="text-[11.5px] font-bold" style={{ color: NAVY }}>{project?.name || '—'}</div>
+          <div className="text-[12.5px] font-bold" style={{ color: NAVY }}>{project?.name || '—'}</div>
           {project?.loss_address && <div>{project.loss_address}</div>}
         </Party>
         <Party label="Insurance claim" className="border-l border-ink-200">
           {project?.insurer || project?.claim_number ? (
             <>
-              <div className="text-[11.5px] font-bold" style={{ color: NAVY }}>{project?.insurer || '—'}</div>
+              <div className="text-[12.5px] font-bold" style={{ color: NAVY }}>{project?.insurer || '—'}</div>
               {project?.claim_number && <div>Claim # {project.claim_number}</div>}
             </>
           ) : (
@@ -109,24 +109,24 @@ export function InvoiceDocument({
       </div>
 
       {/* items */}
-      <table className="w-full mt-5 text-[10.5px] border-collapse">
+      <table className="w-full mt-5 text-[12px] border-collapse">
         <thead>
           <tr style={{ borderBottom: `1.5px solid ${NAVY}` }}>
-            <th className="text-left font-bold py-2 pr-2 w-[22px] text-[8px] uppercase tracking-[0.12em] text-ink-500">#</th>
-            <th className="text-left font-bold py-2 px-2 text-[8px] uppercase tracking-[0.12em] text-ink-500">Description</th>
-            <th className="text-right font-bold py-2 px-2 w-[82px] text-[8px] uppercase tracking-[0.12em] text-ink-500">Qty</th>
-            <th className="text-right font-bold py-2 px-2 w-[88px] text-[8px] uppercase tracking-[0.12em] text-ink-500">Rate</th>
-            <th className="text-right font-bold py-2 pl-2 w-[100px] text-[8px] uppercase tracking-[0.12em] text-ink-500">Amount</th>
+            <th className="text-left font-bold py-2 pr-2 w-[22px] text-[9px] uppercase tracking-[0.12em] text-ink-500">#</th>
+            <th className="text-left font-bold py-2 px-2 text-[9px] uppercase tracking-[0.12em] text-ink-500">Description</th>
+            <th className="text-right font-bold py-2 px-2 w-[82px] text-[9px] uppercase tracking-[0.12em] text-ink-500">Qty</th>
+            <th className="text-right font-bold py-2 px-2 w-[88px] text-[9px] uppercase tracking-[0.12em] text-ink-500">Rate</th>
+            <th className="text-right font-bold py-2 pl-2 w-[100px] text-[9px] uppercase tracking-[0.12em] text-ink-500">Amount</th>
           </tr>
         </thead>
         <tbody>
           {inv.items.map((it, i) => (
             <tr key={it.id} className="border-b border-ink-150 align-top">
-              <td className="py-2.5 pr-2 text-ink-400 num text-[9px]">{String(i + 1).padStart(2, '0')}</td>
+              <td className="py-2.5 pr-2 text-ink-400 num text-[10px]">{String(i + 1).padStart(2, '0')}</td>
               <td className="py-2.5 px-2">
                 <div className="font-semibold" style={{ color: NAVY }}>{it.description || '—'}</div>
-                {it.details && <div className="text-[9.3px] text-ink-500 mt-0.5 whitespace-pre-line leading-[1.5]">{it.details}</div>}
-                {it.taxable === false && <div className="text-[8px] text-ink-400 mt-0.5 uppercase tracking-wider">Tax exempt</div>}
+                {it.details && <div className="text-[10.5px] text-ink-500 mt-0.5 whitespace-pre-line leading-[1.5]">{it.details}</div>}
+                {it.taxable === false && <div className="text-[9px] text-ink-400 mt-0.5 uppercase tracking-wider">Tax exempt</div>}
               </td>
               <td className="py-2.5 px-2 text-right num text-ink-700 whitespace-nowrap">
                 {Number(it.qty).toLocaleString('en-CA')}
@@ -148,14 +148,14 @@ export function InvoiceDocument({
       <div className="grid grid-cols-[1fr_2.55in] gap-7 mt-5">
         <div className="space-y-3.5 min-w-0">
           {!isEst && authorization?.number && (
-            <div className="text-[9.3px] text-ink-600 leading-[1.5]">
+            <div className="text-[10.5px] text-ink-600 leading-[1.5]">
               Work performed under signed work authorization <b style={{ color: NAVY }}>{authorization.number}</b>{authorization.signed_at ? `, signed ${fmtDate(authorization.signed_at)}` : ''}.
             </div>
           )}
           {schedule.length > 0 && (
             <div>
               <div className="doc-label">Payment schedule</div>
-              <table className="w-full text-[9.5px] mt-1">
+              <table className="w-full text-[10.5px] mt-1">
                 <tbody>
                   {schedule.map((s) => (
                     <tr key={s.stage} className="border-b border-ink-150">
@@ -175,14 +175,14 @@ export function InvoiceDocument({
                 {payUrl && (
                   <div className="shrink-0 self-start rounded-[8px] border border-ink-200 p-1.5 bg-white">
                     <QrCode value={payUrl} size={70} />
-                    <div className="text-[7px] text-center font-bold uppercase tracking-[0.12em] mt-0.5" style={{ color: COPPER }}>Scan to pay</div>
+                    <div className="text-[8px] text-center font-bold uppercase tracking-[0.12em] mt-0.5" style={{ color: COPPER }}>Scan to pay</div>
                   </div>
                 )}
-                <div className="space-y-1.5 text-[9.3px] text-ink-700 min-w-0">
+                <div className="space-y-1.5 text-[10.5px] text-ink-700 min-w-0">
                   {payUrl && <PayRow icon={<Wallet className="w-3 h-3" />} title="Pay Now">Scan the code or use the Pay Now button, then choose {[cardOn && 'card', etOn && 'e-Transfer', bankOn && 'bank transfer', chequeOn && 'cheque'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1')}.</PayRow>}
                   {etOn && <PayRow icon={<Smartphone className="w-3 h-3" />} title="Interac e-Transfer">{company?.etransfer_email} · put {inv.number || 'the invoice number'} in the message.</PayRow>}
                   {bankOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">Choose bank transfer on the Pay Now page to see our account details.</PayRow>}
-                  {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {company?.cheque_payable_to || co}.</PayRow>}
+                  {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {(company?.cheque_payable_to || co || '').trim().replace(/\.$/, '')}.</PayRow>}
                   {company?.email && <PayRow icon={<Mail className="w-3 h-3" />} title="Questions">{company.email}</PayRow>}
                 </div>
               </div>
@@ -197,13 +197,13 @@ export function InvoiceDocument({
           {inv.terms && (
             <div>
               <div className="doc-label">Terms</div>
-              <p className="text-[8.8px] text-ink-500 whitespace-pre-line leading-[1.6]">{inv.terms}</p>
+              <p className="text-[10px] text-ink-500 whitespace-pre-line leading-[1.6]">{inv.terms}</p>
             </div>
           )}
         </div>
 
         <div>
-          <div className="text-[10.5px] space-y-[7px]">
+          <div className="text-[12px] space-y-[7px]">
             <Row label={op ? 'Line item total' : 'Subtotal'} value={money(inv.subtotal)} />
             {inv.discount_total > 0 && <Row label={`Discount${inv.discount_type === 'percent' ? ` (${inv.discount_value}%)` : ''}`} value={`−${money(inv.discount_total)}`} />}
             {Number(inv.overhead_total) > 0 && <Row label={`Overhead (${Number(inv.overhead_pct)}%)`} value={money(inv.overhead_total)} />}
@@ -211,28 +211,28 @@ export function InvoiceDocument({
             <Row label={`HST (${Number(inv.tax_rate)}%)`} value={money(inv.tax_total)} />
           </div>
           <div className="mt-2.5 rounded-[8px] px-3 py-2.5 flex items-center justify-between text-white" style={{ background: NAVY }}>
-            <span className="text-[9px] font-bold uppercase tracking-[0.14em]">Total (CAD)</span>
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em]">Total (CAD)</span>
             <span className="text-[15px] font-extrabold num">{money(inv.total)}</span>
           </div>
-          <div className="text-[10px] space-y-[6px] mt-2.5 px-0.5">
+          <div className="text-[11px] space-y-[6px] mt-2.5 px-0.5">
             {inv.holdback_total > 0 && <Row label={`Holdback retained (${Number(inv.holdback_pct)}%)`} value={`−${money(inv.holdback_total)}`} muted />}
             {!isEst && inv.amount_paid > 0 && <Row label="Payments received" value={`−${money(inv.amount_paid)}`} muted />}
             {isEst && deposit > 0 && <Row label={`Deposit on approval (${Number(inv.deposit_pct)}%)`} value={money(deposit)} muted />}
           </div>
           {!isEst && (
             <div className="mt-2.5 flex items-center justify-between border-t-2 pt-2" style={{ borderColor: paid ? '#047857' : COPPER }}>
-              <span className="text-[9px] font-bold uppercase tracking-[0.14em]" style={{ color: paid ? '#047857' : COPPER }}>{paid ? 'Paid in full' : 'Balance due'}</span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: paid ? '#047857' : COPPER }}>{paid ? 'Paid in full' : 'Balance due'}</span>
               <span className="text-[19px] font-extrabold num" style={{ color: paid ? '#047857' : COPPER }}>{money(paid ? 0 : inv.balance)}</span>
             </div>
           )}
           {payAction && !paid && <div className="mt-3 no-print">{payAction}</div>}
           {canPay && !payAction && payUrl && (
-            <a href={payUrl} className="mt-3 flex items-center justify-center gap-2 h-9 rounded-[8px] text-white text-[11px] font-bold tracking-[0.1em]" style={{ background: COPPER }}>
+            <a href={payUrl} className="mt-3 flex items-center justify-center gap-2 h-9 rounded-[8px] text-white text-[12px] font-bold tracking-[0.1em]" style={{ background: COPPER }}>
               <Wallet className="w-3.5 h-3.5" /> PAY NOW
             </a>
           )}
           {!isEst && !paid && cardOn && (
-            <div className="flex items-center justify-center gap-1 text-[8px] text-ink-400 mt-1.5">
+            <div className="flex items-center justify-center gap-1 text-[9px] text-ink-400 mt-1.5">
               <Lock className="w-2.5 h-2.5" /> Secure card payments by Stripe
             </div>
           )}
@@ -242,16 +242,16 @@ export function InvoiceDocument({
       {isEst && (
         <div className="mt-6 grid grid-cols-[1.2fr_1fr] gap-6 items-stretch">
           <div className="rounded-[8px] border border-ink-200 bg-[#F8FAFC] px-3.5 pt-2.5 pb-2">
-            <div className="text-[8.5px] font-extrabold uppercase tracking-[0.12em]" style={{ color: NAVY }}>Client approval</div>
-            <p className="text-[9px] text-ink-500 mt-1 leading-[1.5]">By signing, I approve this estimate and authorize {co} to proceed with the work described, subject to the terms above.</p>
+            <div className="text-[9.5px] font-extrabold uppercase tracking-[0.12em]" style={{ color: NAVY }}>Client approval</div>
+            <p className="text-[10px] text-ink-500 mt-1 leading-[1.5]">By signing, I approve this estimate and authorize {co} to proceed with the work described, subject to the terms above.</p>
             <div className="h-[46px] border-b border-ink-400 flex items-end pb-1">
               {inv.acceptance_signature ? <SignatureMark sig={{ image: inv.acceptance_signature, name: inv.accepted_by ?? '' }} /> : acceptAction ?? null}
             </div>
-            <div className="text-[8px] text-ink-500 mt-1">
+            <div className="text-[9px] text-ink-500 mt-1">
               {inv.accepted_by ? `${inv.accepted_by} · ${inv.status === 'accepted' ? 'approved' : inv.status} ${fmtDate(inv.accepted_at, 'yyyy-MM-dd HH:mm')}` : 'Signature · Print name · Date'}
             </div>
           </div>
-          <div className="text-[9px] text-ink-500 leading-[1.6] self-end">
+          <div className="text-[10px] text-ink-500 leading-[1.6] self-end">
             Prices are in Canadian dollars{Number(inv.tax_rate) ? ' and include HST where shown' : ''}. This estimate is valid until {fmtDate(inv.due_date)}. Hidden damage found once work begins may require a change order, approved in writing before that work proceeds.{schedule.some((s) => s.stage === 'deposit') ? ' Work begins once the deposit is received.' : ''}
           </div>
         </div>
@@ -263,8 +263,8 @@ export function InvoiceDocument({
 function Party({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <div className={`px-3.5 py-3 bg-white/80 ${className ?? ''}`}>
-      <div className="text-[7.5px] font-bold uppercase tracking-[0.16em] mb-1" style={{ color: COPPER }}>{label}</div>
-      <div className="text-[9.5px] text-ink-600 leading-[1.6]">{children}</div>
+      <div className="text-[8.5px] font-bold uppercase tracking-[0.16em] mb-1" style={{ color: COPPER }}>{label}</div>
+      <div className="text-[10.5px] text-ink-600 leading-[1.6]">{children}</div>
     </div>
   )
 }

@@ -94,8 +94,8 @@
   font-size: 10.5px;
   line-height: 1.5;
 }
-.doc-field { border-bottom: 1px solid #CBD5E1; padding: 2px 1px 4px; min-height: 22px; font-size: 11px; font-weight: 500; color: #0B1F3A; }
-.doc-label { font-size: 7.5px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2px; }
+.doc-field { border-bottom: 1px solid #CBD5E1; padding: 2px 1px 4px; min-height: 21px; font-size: 11.5px; font-weight: 500; color: #0B1F3A; }
+.doc-label { font-size: 8.5px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2px; }
 
 @media print {
   @page { size: A4; margin: 12mm 0 10mm; }
