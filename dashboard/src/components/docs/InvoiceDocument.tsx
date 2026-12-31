@@ -7,6 +7,7 @@ import { ACTIVITY, activityLabel } from '@/lib/measure'
 import { fingerprint } from '@/lib/estimateFile'
 import { Clause, DocShell, QrCode, SignatureMark } from './DocShell'
 import { verifyUrl } from '@/lib/verify'
+import { payDetails } from '@/lib/payee'
 
 const NAVY = '#0B1F3A'
 const COPPER = '#C77B30'
@@ -49,10 +50,12 @@ export function InvoiceDocument({
   const schedule = isEst ? (inv.payment_schedule ?? []).filter((s) => Number(s.pct) > 0) : []
   const deposit = !schedule.length && inv.deposit_pct > 0 ? Math.round(inv.total * inv.deposit_pct) / 100 : 0
   const op = Number(inv.overhead_total) > 0 || Number(inv.profit_total) > 0
-  const cardOn = inv.allow_card && company?.card_payments_enabled !== false
-  const etOn = inv.allow_etransfer && company?.etransfer_enabled !== false
-  const chequeOn = company?.cheque_enabled !== false
-  const bankOn = !!company?.bank_transfer_enabled && !!company?.bank_account_number
+  // Payment details: the company's, or the person this invoice is paid to directly
+  const pay = payDetails(company, inv)
+  const cardOn = inv.allow_card && pay?.card_payments_enabled !== false
+  const etOn = inv.allow_etransfer && pay?.etransfer_enabled !== false && !!pay?.etransfer_email
+  const chequeOn = pay?.cheque_enabled !== false
+  const bankOn = !!pay?.bank_transfer_enabled && !!pay?.bank_account_number
   const co = company?.company_name || 'Arctiv'
   const canPay = !isEst && !paid && inv.balance > 0 && (cardOn || etOn || bankOn || chequeOn)
 
@@ -172,7 +175,7 @@ export function InvoiceDocument({
               </table>
             </div>
           )}
-          {!isEst && !paid && (cardOn || etOn || bankOn || chequeOn) && (
+          {!isEst && !paid && (!!inv.payee?.name || cardOn || etOn || bankOn || chequeOn) && (
             <div>
               <div className="doc-label">How to pay</div>
               <div className="flex gap-3 mt-1">
@@ -183,10 +186,11 @@ export function InvoiceDocument({
                   </div>
                 )}
                 <div className="space-y-1.5 text-[10.5px] text-ink-700 min-w-0">
-                  {payUrl && <PayRow icon={<Wallet className="w-3 h-3" />} title="Pay Now">Scan the code or use the Pay Now button, then choose {[cardOn && 'card', etOn && 'e-Transfer', bankOn && 'bank transfer', chequeOn && 'cheque'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1')}.</PayRow>}
-                  {etOn && <PayRow icon={<Smartphone className="w-3 h-3" />} title="Interac e-Transfer">{company?.etransfer_email} · put {inv.number || 'the invoice number'} in the message.</PayRow>}
-                  {bankOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">Choose bank transfer on the Pay Now page to see our account details.</PayRow>}
-                  {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {(company?.cheque_payable_to || co || '').trim().replace(/\.$/, '')}.</PayRow>}
+                  {inv.payee?.name && <div className="font-semibold leading-[1.45]" style={{ color: NAVY }}>Pay this invoice directly to {inv.payee.name}, not to {co.replace(/\.$/, '')}.{inv.payee.note ? <span className="font-normal text-ink-600"> {inv.payee.note}</span> : null}</div>}
+                  {payUrl && (cardOn || etOn || bankOn || chequeOn) && <PayRow icon={<Wallet className="w-3 h-3" />} title="Pay Now">Scan the code or use the Pay Now button, then choose {[cardOn && 'card', etOn && 'e-Transfer', bankOn && 'bank transfer', chequeOn && 'cheque'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1')}.</PayRow>}
+                  {etOn && <PayRow icon={<Smartphone className="w-3 h-3" />} title="Interac e-Transfer">{pay?.etransfer_email} · put {inv.number || 'the invoice number'} in the message.</PayRow>}
+                  {bankOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">Choose bank transfer on the Pay Now page to see {inv.payee?.name ? `${inv.payee.name}'s` : 'our'} account details.</PayRow>}
+                  {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {(pay?.cheque_payable_to || co || '').trim().replace(/\.$/, '')}.</PayRow>}
                   {company?.email && <PayRow icon={<Mail className="w-3 h-3" />} title="Questions">{company.email}</PayRow>}
                 </div>
               </div>

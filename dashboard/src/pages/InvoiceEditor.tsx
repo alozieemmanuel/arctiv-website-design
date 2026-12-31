@@ -9,7 +9,7 @@ import { db, logActivity } from '@/lib/db'
 import { invalidate, useCompany, useTable } from '@/lib/store'
 import { blankItem, computeTotals, lineTotal, uid } from '@/lib/calc'
 import { UNITS, addDays, money, today } from '@/lib/format'
-import type { BillingStage, Client, Invoice, LineItem, ScheduleStage } from '@/lib/types'
+import type { BillingStage, Client, Invoice, InvoicePayee, LineItem, ScheduleStage } from '@/lib/types'
 import { STAGE_LABEL, payerFor, payerLabel, policySchedule, preTax, requiredDepositPct, scheduleTotal } from '@/lib/billing'
 import { cn } from '@/lib/cn'
 import { DRAFT_KEY } from '@/lib/measure'
@@ -173,6 +173,8 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
     !f.issue_date && 'Issue date',
     !f.due_date && (isEst ? 'Valid until' : 'Due date'),
     !f.items.some((i) => i.description.trim()) && 'At least one line item',
+    !!f.payee && !f.payee.name.trim() && 'Pay to (full name)',
+    !!f.payee && !f.payee.account_number && !f.payee.etransfer_email && !f.payee.cheque && 'A way to pay the payee (bank account, e-Transfer or cheque)',
   ].filter(Boolean) as string[]
   const save = async (andSend: boolean) => {
     const miss = missing.filter((m) => m !== 'Email' || andSend)
@@ -440,6 +442,8 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
                 <Switch checked={f.allow_card} onChange={(v) => set('allow_card', v)} label="Card payments (Pay Now)" description="Secure Stripe checkout from the invoice" />
                 <Switch checked={f.allow_etransfer} onChange={(v) => set('allow_etransfer', v)} label="Interac e-Transfer" description={company?.etransfer_email} />
                 <Switch checked={f.reminders_enabled} onChange={(v) => set('reminders_enabled', v)} label="Automatic reminders" description="Before and after the due date" />
+                <Switch checked={!!f.payee} onChange={(v) => set('payee', v ? { name: '', cheque: true } : null)} label="Paid to someone else" description="The client pays a person directly instead of the company; card payment is off" />
+                {f.payee && <PayeeFields payee={f.payee} onChange={(p) => set('payee', p)} error={showErr && !f.payee.name.trim()} />}
               </>
             )}
             <div className="grid grid-cols-1 gap-2 pt-1">
@@ -575,5 +579,27 @@ function PasteLines({ open, onClose, onAdd }: { open: boolean; onClose: () => vo
       )}
       <p className="text-2xs text-ink-500 mt-2">Overhead, profit and HST are added in the summary, the same way Xactimate does.</p>
     </Modal>
+  )
+}
+
+/** Who the client pays directly, when it isn't the company. These details replace the company's on this invoice only. */
+function PayeeFields({ payee, onChange, error }: { payee: InvoicePayee; onChange: (p: InvoicePayee) => void; error?: boolean }) {
+  const set = <K extends keyof InvoicePayee>(k: K, v: InvoicePayee[K]) => onChange({ ...payee, [k]: v })
+  const digits = (v: string, n: number) => v.replace(/\D/g, '').slice(0, n)
+  return (
+    <div className="rounded-xl border border-ink-150 bg-ink-50/50 p-3 space-y-2.5">
+      <Field label="Pay to (full name)" required error={error}><Input value={payee.name} onChange={(e) => set('name', e.target.value)} placeholder="Name on the bank account" /></Field>
+      <Field label="Reason shown to the client" hint="Optional"><Input value={payee.note ?? ''} onChange={(e) => set('note', e.target.value)} placeholder="e.g. Reimbursement for appliances and materials" /></Field>
+      <Field label="Interac e-Transfer email" hint="Optional"><Input type="email" value={payee.etransfer_email ?? ''} onChange={(e) => set('etransfer_email', e.target.value.trim())} /></Field>
+      <Field label="Bank name"><Input value={payee.bank_name ?? ''} onChange={(e) => set('bank_name', e.target.value)} /></Field>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="Institution"><Input inputMode="numeric" value={payee.institution_number ?? ''} onChange={(e) => set('institution_number', digits(e.target.value, 3))} placeholder="003" /></Field>
+        <Field label="Transit"><Input inputMode="numeric" value={payee.transit_number ?? ''} onChange={(e) => set('transit_number', digits(e.target.value, 5))} placeholder="12345" /></Field>
+        <Field label="Account"><Input inputMode="numeric" value={payee.account_number ?? ''} onChange={(e) => set('account_number', digits(e.target.value, 12))} /></Field>
+      </div>
+      <Field label="SWIFT / BIC" hint="Only for international wires"><Input value={payee.swift ?? ''} onChange={(e) => set('swift', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))} /></Field>
+      <Checkbox checked={!!payee.cheque} onChange={(v) => set('cheque', v)} label={`Accept a cheque made out to ${payee.name.trim() || 'this person'}`} />
+      <p className="text-2xs text-ink-500 leading-relaxed">The letterhead stays Arctiv's. On this invoice and its Pay Now page, these details replace the company's account, e-Transfer and cheque details.</p>
+    </div>
   )
 }
