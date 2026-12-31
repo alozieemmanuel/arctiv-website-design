@@ -175,7 +175,7 @@ export function InvoiceDocument({
               </table>
             </div>
           )}
-          {!isEst && !paid && (cardOn || etOn || bankOn || chequeOn) && (
+          {!isEst && !paid && (!!inv.payee?.name || cardOn || etOn || bankOn || chequeOn) && (
             <div>
               <div className="doc-label">How to pay</div>
               <div className="flex gap-3 mt-1">
@@ -187,7 +187,7 @@ export function InvoiceDocument({
                 )}
                 <div className="space-y-1.5 text-[10.5px] text-ink-700 min-w-0">
                   {inv.payee?.name && <div className="font-semibold leading-[1.45]" style={{ color: NAVY }}>Pay this invoice directly to {inv.payee.name}, not to {co.replace(/\.$/, '')}.{inv.payee.note ? <span className="font-normal text-ink-600"> {inv.payee.note}</span> : null}</div>}
-                  {payUrl && <PayRow icon={<Wallet className="w-3 h-3" />} title="Pay Now">Scan the code or use the Pay Now button, then choose {[cardOn && 'card', etOn && 'e-Transfer', bankOn && 'bank transfer', chequeOn && 'cheque'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1')}.</PayRow>}
+                  {payUrl && (cardOn || etOn || bankOn || chequeOn) && <PayRow icon={<Wallet className="w-3 h-3" />} title="Pay Now">Scan the code or use the Pay Now button, then choose {[cardOn && 'card', etOn && 'e-Transfer', bankOn && 'bank transfer', chequeOn && 'cheque'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1')}.</PayRow>}
                   {etOn && <PayRow icon={<Smartphone className="w-3 h-3" />} title="Interac e-Transfer">{pay?.etransfer_email} · put {inv.number || 'the invoice number'} in the message.</PayRow>}
                   {bankOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Bank transfer / wire">Choose bank transfer on the Pay Now page to see {inv.payee?.name ? `${inv.payee.name}'s` : 'our'} account details.</PayRow>}
                   {chequeOn && <PayRow icon={<Landmark className="w-3 h-3" />} title="Cheque">Payable to {(pay?.cheque_payable_to || co || '').trim().replace(/\.$/, '')}.</PayRow>}
