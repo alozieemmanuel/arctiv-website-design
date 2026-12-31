@@ -5,9 +5,35 @@ import type { Backend } from './db'
 import { clientRoles } from './propertyTypes'
 import type { Company, Doc, Invoice, LineItem, Payment, PortalData, Staff, Tables, TableName } from './types'
 import { computeTotals, uid } from './calc'
+import { buildLines, toLineItems } from './measure'
+import { fingerprint } from './estimateFile'
 
-const KEY = 'arctiv-hub-demo-v7'
+const KEY = 'arctiv-hub-demo-v8'
 type DB = { [K in TableName]: Tables[K][] }
+
+/** Sample codes and price splits for the demo price book (material, labour, equipment add up to the unit price) */
+const PB_META: Record<string, { code: string; act: '+' | '-' | '&' | 'R' | 'I' | 'M'; split: [number, number, number]; xact?: string }> = {
+  pb1: { code: 'WTR-EXT', act: '-', split: [0, 0.85, 0.5] },
+  pb2: { code: 'WTR-AMB', act: '+', split: [0.18, 0.24, 0] },
+  pb3: { code: 'DEM-FCUT', act: '-', split: [0, 2.15, 0] },
+  pb4: { code: 'DEM-BASE', act: '-', split: [0, 1.1, 0] },
+  pb5: { code: 'DEM-CPT', act: '-', split: [0, 0.95, 0] },
+  pb6: { code: 'EQP-DEHU', act: '+', split: [0, 0, 95] },
+  pb7: { code: 'EQP-AIRM', act: '+', split: [0, 0, 32] },
+  pb8: { code: 'WTR-MON', act: '+', split: [0, 160, 25] },
+  pb9: { code: 'DRY-HANG', act: '+', split: [3.1, 6.4, 0], xact: 'DRY 1/2' },
+  pb10: { code: 'INS-BATT', act: '+', split: [1.05, 1.35, 0] },
+  pb11: { code: 'PNT-WALL', act: '+', split: [0.45, 1.4, 0] },
+  pb12: { code: 'PNT-CEIL', act: '+', split: [0.4, 1.25, 0] },
+  pb13: { code: 'FLR-LVP', act: '+', split: [4.35, 3.5, 0] },
+  pb14: { code: 'FLR-ENG', act: '+', split: [9.25, 5.5, 0] },
+  pb15: { code: 'TRM-BASE', act: '+', split: [3.15, 5.1, 0] },
+  pb16: { code: 'CLN-SOOT', act: '+', split: [0.1, 0.8, 0] },
+  pb17: { code: 'CLN-HEPA', act: '+', split: [0.05, 0.35, 0.15] },
+  pb18: { code: 'GEN-DUMP', act: '+', split: [0, 250, 400] },
+  pb19: { code: 'GEN-CONT', act: 'R', split: [0, 85, 0] },
+}
+
 
 const iso = (daysAgo: number, hour = 10) => {
   const d = new Date(Date.now() - daysAgo * 86400000)
@@ -37,7 +63,7 @@ const company: Company = {
   cos_prefix: 'COS-',
   job_prefix: 'AR-',
   next_invoice: 1013,
-  next_estimate: 1005,
+  next_estimate: 1006,
   next_wa: 1005,
   next_cos: 1003,
   next_job: 109,
@@ -261,7 +287,12 @@ function seed(): DB {
   ]
 
   // Price book: learned from past invoices plus common restoration items
-  const pi = (id: string, category: string, name: string, unit: string, rate: number, basis: Tables['price_items']['basis'], source: Tables['price_items']['source'] = 'history', waste_pct = 0, description = ''): Tables['price_items'] => ({ id, category, name, unit, rate, basis, source, waste_pct, description, taxable: true, active: true, times_used: source === 'history' ? 3 : 0, created_at: iso(30) })
+  const pi = (id: string, category: string, name: string, unit: string, rate: number, basis: Tables['price_items']['basis'], source: Tables['price_items']['source'] = 'history', waste_pct = 0, description = ''): Tables['price_items'] => {
+    // Arctiv code, usual activity and the split of the unit price into material / labour / equipment (sample figures)
+    const meta = PB_META[id]
+    const [m, l, e] = meta?.split ?? [0, rate, 0]
+    return { id, category, name, unit, rate, basis, source, waste_pct, description, taxable: true, active: true, times_used: source === 'history' ? 3 : 0, created_at: iso(30), code: meta?.code ?? null, activity: meta?.act ?? null, material_rate: m, labour_rate: l, equipment_rate: e, xact_code: meta?.xact ?? null }
+  }
   const price_items: Tables['price_items'][] = [
     pi('pb1', 'Water mitigation', 'Emergency service call & water extraction', 'sq ft', 1.35, 'floor_sf', 'history', 0, 'Truck-mounted extraction of standing water'),
     pi('pb2', 'Water mitigation', 'Antimicrobial treatment', 'sq ft', 0.42, 'floor_sf', 'history'),
@@ -293,6 +324,15 @@ function seed(): DB {
     rm('r5', 'Hallway', 14, 4, 0, 16, { windows: 0, doors: 0 }),
     rm('r6', 'Utility room', 9, 8, 14, 16, { affected: false, windows: 0, flood_cut_ft: 0 }),
   ]
+  // A room-by-room estimate for the Mensah basement, built from the floor plan and the price book
+  {
+    const pick = (ids: string[]) => ids.map((id) => price_items.find((x) => x.id === id)!)
+    const affected = rooms.filter((r) => r.affected)
+    const lines = buildLines(pick(['pb2', 'pb3', 'pb4', 'pb5', 'pb9', 'pb10', 'pb11', 'pb12', 'pb13', 'pb15', 'pb6', 'pb7', 'pb18']), affected, { pb6: 12, pb7: 30, pb18: 2 })
+    invoices.push(inv({ id: 'e3', kind: 'estimate', number: 'EST-1005', client_id: 'c2', project_id: 'p2', bill_to: bt('c2'), issue_date: day(2), due_date: day(-28), created_at: iso(2), status: 'draft', terms: company.default_estimate_terms, deposit_pct: 0,
+      notes: 'Quantities are measured room by room from the site measurements; each line shows how its quantity was worked out.',
+      items: toLineItems(lines).map((it, i) => ({ ...it, id: `e3-${i + 1}` })) }))
+  }
   // Time clock: this week's hours, plus two crew on the clock now
   const te = (id: string, crew_id: string, project_id: string | null, d: number, h: number, hours: number, brk = 30, notes = ''): Tables['time_entries'] => ({ id, crew_id, project_id, clock_in: at(d, h), clock_out: at(d, h + hours), break_min: brk, notes, in_lat: 43.64, in_lng: -79.51, created_at: at(d, h) })
   const dow = (new Date().getDay() + 6) % 7 // 0 = Monday
@@ -367,7 +407,7 @@ function seed(): DB {
     company_settings: [company],
     clients, projects, invoices, payments, documents, inquiries, activity,
     crew, visits, job_photos: [], drying_logs, expenses, client_updates,
-    price_items, rooms, plan_files: [], time_entries, equipment, equipment_moves, automation_log, calls, text_messages,
+    price_items, rooms, plan_files: [], estimate_changes: [], time_entries, equipment, equipment_moves, automation_log, calls, text_messages,
     signatures: [sig('d1', 'corporation_rep', 'Amanda Liu', 'Property Manager'), sig('d1', 'arctiv_rep', 'Arctiv Representative'), sig('d2', 'owner1', 'Daniel Mensah'), sig('d2', 'owner2', 'Priya Mensah'), sig('d2', 'arctiv_rep', 'Arctiv Representative'), sig('d4', 'property_manager', 'Amanda Liu'), sig('d4', 'arctiv_rep', 'Arctiv Representative')],
     staff: [
       { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200), joined_at: iso(200) },
@@ -586,6 +626,30 @@ export const demoBackend: Backend = {
     if (fn === 'get_public_invoice') return publicInvoice(args.p_token) as never
     if (fn === 'get_public_document') return publicDocument(args.p_token) as never
     if (fn === 'verify_document') return verifyDocument(args.p_kind, args.p_id) as never
+    if (fn === 'estimate_fingerprint') {
+      const i = state.invoices.find((x) => x.id === args.p_id && x.kind === 'estimate')
+      return (i ? await fingerprint(i) : null) as never
+    }
+    if (fn === 'get_estimate_changes') {
+      const i = state.invoices.find((x) => x.public_token === args.p_token && x.kind === 'estimate')
+      return clone(i ? state.estimate_changes.filter((c) => c.invoice_id === i.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) : []) as never
+    }
+    if (fn === 'propose_estimate_change') {
+      const a2 = a as Record<string, unknown>
+      const i = state.invoices.find((x) => x.public_token === a2.p_token && x.kind === 'estimate')
+      if (!i || !['draft', 'sent', 'viewed'].includes(i.status)) throw new Error('This estimate is no longer open for changes')
+      const comment = String(a2.p_comment ?? '').trim()
+      const name = String(a2.p_name ?? '').trim()
+      if (!comment || !name) throw new Error('Your name and a comment are needed')
+      const line = a2.p_item_id ? i.items.find((x) => x.id === a2.p_item_id) : null
+      if (a2.p_item_id && !line) throw new Error('That line is no longer on the estimate')
+      const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v))
+      const c: Tables['estimate_changes'] = { id: uid(), invoice_id: i.id, item_id: line?.id ?? null, item_label: line ? [line.room, line.description].filter(Boolean).join(' · ') : null, current_qty: line ? Number(line.qty) : null, current_rate: line ? Number(line.rate) : null, proposed_qty: num(a2.p_qty), proposed_rate: num(a2.p_rate), remove_line: !!a2.p_remove, comment: comment.slice(0, 2000), author_name: name.slice(0, 120), author_role: String(a2.p_role ?? '').slice(0, 60) || null, status: 'open', created_at: now() }
+      state.estimate_changes.push(c)
+      act('estimate', i.id, 'change_requested', `${c.author_name}${c.author_role ? ` (${c.author_role})` : ''} asked for a change on ${i.number}${line ? `: ${line.description}` : ''}`, 'client')
+      save()
+      return clone(c) as never
+    }
     if (fn === 'respond_to_estimate') {
       const inv = state.invoices.find((i) => i.public_token === args.p_token && i.kind === 'estimate')
       if (!inv || !['draft', 'sent', 'viewed'].includes(inv.status)) throw new Error('This estimate can no longer be updated')

@@ -9,6 +9,9 @@ import { InvoiceDocument } from '@/components/docs/InvoiceDocument'
 import { SignDialog } from '@/components/SignaturePad'
 import { FitWidth } from '@/components/FitWidth'
 import { PublicShell, PublicState } from './PublicShell'
+import { EstimateReview } from './EstimateReview'
+import { estimateXlsx, saveBlob } from '@/lib/estimateFile'
+import { verifyUrl } from '@/lib/verify'
 import { db } from '@/lib/db'
 import { fmtDate, money } from '@/lib/format'
 import { companyAddress } from '@/components/docs/DocShell'
@@ -147,6 +150,9 @@ export function PayPage() {
           <FitWidth>
             <InvoiceDocument invoice={inv} company={company} project={data.project} authorization={data.authorization} payAction={chooser} acceptAction={acceptAction} />
           </FitWidth>
+          {isEst && inv.items.some((it) => it.room || it.code) && (
+            <EstimateReview inv={inv} token={token!} open={canRespond} onExcel={async () => saveBlob(await estimateXlsx(inv, company, verifyUrl('i', inv.id)), `${inv.number} ${company.company_name || 'Arctiv'}.xlsx`)} />
+          )}
         </div>
 
         <aside className="no-print space-y-4 order-first lg:order-none lg:sticky lg:top-6">

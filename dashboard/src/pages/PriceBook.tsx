@@ -5,7 +5,7 @@ import { AmountInput, Badge, Button, Card, Checkbox, ComboInput, Empty, Field, I
 import { Confirm } from '@/components/dialogs'
 import { db } from '@/lib/db'
 import { invalidate, useTable } from '@/lib/store'
-import { BASIS, STARTER_ITEMS, basisLabel, priceHistory, type HistoryPrice } from '@/lib/measure'
+import { ACTIVITY, BASIS, STARTER_ITEMS, basisLabel, priceHistory, type HistoryPrice } from '@/lib/measure'
 import { UNITS, fmtDate, money } from '@/lib/format'
 import type { PriceItem } from '@/lib/types'
 
@@ -19,7 +19,7 @@ export function PriceBook() {
 
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    const list = items.filter((i) => !needle || `${i.name} ${i.category} ${i.description ?? ''}`.toLowerCase().includes(needle))
+    const list = items.filter((i) => !needle || `${i.code ?? ''} ${i.name} ${i.category} ${i.description ?? ''}`.toLowerCase().includes(needle))
     const map = new Map<string, PriceItem[]>()
     for (const i of list.sort((a, b) => a.name.localeCompare(b.name))) map.set(i.category, [...(map.get(i.category) ?? []), i])
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))
@@ -106,6 +106,7 @@ function Group({ cat, list, onEdit }: { cat: string; list: PriceItem[]; onEdit: 
       {list.map((i) => (
         <tr key={i.id} className="tr-link" onClick={() => onEdit(i)}>
           <td className="td">
+            {i.code && <span className="font-mono text-[11px] font-semibold text-navy-900 mr-2">{i.code}{i.activity ? ` ${i.activity === '-' ? '−' : i.activity}` : ''}</span>}
             <span className={`font-medium ${i.active ? '' : 'text-ink-400 line-through'}`}>{i.name}</span>
             {i.source === 'history' && <Badge tone="blue" className="ml-2">From past jobs</Badge>}
             {i.description && <div className="text-xs text-ink-500 truncate max-w-md">{i.description}</div>}
@@ -162,13 +163,24 @@ function ItemDialog({ item, categories, onClose }: { item: Partial<PriceItem> | 
           <Field label="Item name" required error={err && !f.name?.trim()} className="col-span-2"><Input value={f.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Install drywall, tape & finish" autoFocus /></Field>
           <Field label="Category"><ComboInput listId="price-cats" options={categories} value={f.category ?? ''} onChange={(e) => set('category', e.target.value)} /></Field>
           <Field label="Unit"><ComboInput listId="price-units" options={UNITS} value={f.unit ?? ''} onChange={(e) => set('unit', e.target.value)} /></Field>
-          <Field label="Unit price" required><AmountInput value={Number(f.rate ?? 0)} onValue={(v) => set('rate', v ?? 0)} /></Field>
+          <Field label="Arctiv code" hint="Short and unique, e.g. DRY-HANG"><Input value={f.code ?? ''} onChange={(e) => set('code', e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, '').slice(0, 12))} placeholder="DRY-HANG" className="font-mono" /></Field>
+          <Field label="Activity"><Select value={f.activity ?? ''} onChange={(e) => set('activity', (e.target.value || null) as PriceItem['activity'])}><option value="">Not set</option>{ACTIVITY.map((a) => <option key={a.value} value={a.value}>{a.value === '-' ? '−' : a.value} {a.label}</option>)}</Select></Field>
+          <div className="col-span-2 grid grid-cols-3 gap-3">
+            {(['material_rate', 'labour_rate', 'equipment_rate'] as const).map((k) => (
+              <Field key={k} label={k === 'material_rate' ? 'Material' : k === 'labour_rate' ? 'Labour' : 'Equipment'}>
+                <AmountInput value={f[k] ?? null} onValue={(v) => setF((p) => { const n = { ...p, [k]: v ?? 0 }; const sum = (Number(n.material_rate) || 0) + (Number(n.labour_rate) || 0) + (Number(n.equipment_rate) || 0); return { ...n, rate: sum > 0 ? Math.round(sum * 100) / 100 : p.rate } })} />
+              </Field>
+            ))}
+            <p className="col-span-3 -mt-1.5 text-2xs text-ink-500">Per unit. When you fill these in, the unit price is their total. Adjusters see the split on the estimate.</p>
+          </div>
+          <Field label="Unit price" required><AmountInput value={Number(f.rate ?? 0)} onValue={(v) => setF((p) => ({ ...p, rate: v ?? 0, material_rate: 0, labour_rate: 0, equipment_rate: 0 }))} /></Field>
           <Field label="Waste / overage %" hint="Added to measured quantities"><AmountInput value={Number(f.waste_pct ?? 0)} onValue={(v) => set('waste_pct', v ?? 0)} decimals={0} /></Field>
           <Field label="Quantity measured by" className="col-span-2" hint={BASIS.find((b) => b.value === f.basis)?.hint}>
             <Select value={f.basis} onChange={(e) => { const b = BASIS.find((x) => x.value === e.target.value)!; setF((p) => ({ ...p, basis: b.value, unit: b.value === 'manual' ? p.unit : b.unit })) }}>
               {BASIS.map((b) => <option key={b.value} value={b.value}>{b.label}{b.value !== 'manual' ? ` (${b.unit})` : ''}</option>)}
             </Select>
           </Field>
+          <Field label="Insurer code" className="col-span-2" hint="Optional: the code the adjuster's estimating system uses for the same work, copied from one of their estimates"><Input value={f.xact_code ?? ''} onChange={(e) => set('xact_code', e.target.value.slice(0, 20))} placeholder="e.g. DRY 1/2" className="font-mono" /></Field>
           <Field label="Description on the estimate" className="col-span-2"><Textarea rows={2} value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} placeholder="Shown under the item on the estimate" /></Field>
           <div className="col-span-2 flex flex-wrap gap-5">
             <Switch checked={f.taxable !== false} onChange={(v) => set('taxable', v)} label="HST applies" />

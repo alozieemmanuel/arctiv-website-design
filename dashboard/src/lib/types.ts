@@ -87,6 +87,23 @@ export interface ScheduleStage {
   pct: number
 }
 
+/** What a line does to the item, the same idea as an insurer's estimating system. */
+export type LineActivity = '+' | '-' | '&' | 'R' | 'I' | 'M'
+/** How a measured quantity was worked out, kept on the line so the adjuster sees every step. */
+export interface LineCalc {
+  basis: PriceBasis
+  /** The room the quantity was measured in, at the time of the estimate */
+  room: { name: string; level?: string; length_ft: number; width_ft: number; height_ft: number; floor_sf: number; perimeter_lf: number; wall_gross_sf: number; openings_sf: number; doors: number; windows: number; flood_cut_ft: number }
+  /** The formula in words and numbers, e.g. "2 × (12 + 10) × 8 = 352 sf" */
+  formula: string
+  /** Measured quantity before deductions */
+  gross: number
+  /** Doors, windows and openings taken off */
+  deduct: number
+  net: number
+  waste_pct: number
+  qty: number
+}
 export interface LineItem {
   id: string
   description: string
@@ -95,6 +112,16 @@ export interface LineItem {
   unit?: string
   rate: number
   taxable: boolean
+  /** Arctiv item code, e.g. DRY-HANG */
+  code?: string
+  activity?: LineActivity
+  /** Room or area the line belongs to (estimates built from the floor plan) */
+  room?: string
+  /** Unit price split into material, labour and equipment; they add up to the rate */
+  parts?: { material: number; labour: number; equipment: number }
+  calc?: LineCalc
+  /** The insurer's estimating code for the same work, for the adjuster's reference */
+  xact_code?: string
 }
 
 export type InvoiceStatus = 'draft' | 'sent' | 'viewed' | 'partial' | 'paid' | 'void' | 'accepted' | 'declined' | 'converted'
@@ -461,8 +488,32 @@ export interface Tables {
   automation_log: AutomationLog
   calls: Call
   text_messages: TextMessage
+  estimate_changes: EstimateChange
 }
 export type TableName = keyof Tables
+
+/** A change an adjuster or client asks for on one line of an estimate, through its secure link */
+export interface EstimateChange {
+  id: string
+  invoice_id: string
+  /** The line it is about; null for a general comment or a line they want added */
+  item_id?: string | null
+  /** Snapshot of the line when the change was asked for */
+  item_label?: string | null
+  current_qty?: number | null
+  current_rate?: number | null
+  proposed_qty?: number | null
+  proposed_rate?: number | null
+  /** Asking for the line to be removed */
+  remove_line?: boolean
+  comment: string
+  author_name: string
+  author_role?: string | null
+  status: 'open' | 'accepted' | 'declined'
+  reply?: string | null
+  resolved_at?: string | null
+  created_at: string
+}
 
 /** What get_client_portal returns for one portal link */
 export interface PortalProject {
@@ -506,6 +557,15 @@ export interface PriceItem {
   waste_pct: number
   taxable: boolean
   active: boolean
+  /** Arctiv item code, e.g. DRY-HANG */
+  code?: string | null
+  /** Usual activity: + replace, - remove, & remove and replace, R detach and reset, I install only, M material only */
+  activity?: LineActivity | null
+  material_rate?: number | null
+  labour_rate?: number | null
+  equipment_rate?: number | null
+  /** The matching insurer estimating code, for the adjuster's reference */
+  xact_code?: string | null
   source: 'manual' | 'history' | 'starter'
   times_used: number
   last_used?: string | null

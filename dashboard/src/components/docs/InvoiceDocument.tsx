@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Lock, Landmark, Mail, Smartphone, Wallet } from 'lucide-react'
-import type { Invoice, PublicCompany } from '@/lib/types'
+import type { Invoice, LineItem, PublicCompany } from '@/lib/types'
 import { fmtDate, money } from '@/lib/format'
 import { lineTotal } from '@/lib/calc'
+import { ACTIVITY, activityLabel } from '@/lib/measure'
+import { fingerprint } from '@/lib/estimateFile'
 import { Clause, DocShell, QrCode, SignatureMark } from './DocShell'
 import { verifyUrl } from '@/lib/verify'
 
@@ -75,7 +77,7 @@ export function InvoiceDocument({
             ? { label: 'Paid in full', value: money(inv.total - inv.holdback_total), tone: 'green' }
             : { label: 'Amount due', value: money(inv.balance) }
       }
-      footerNote={company?.hst_number ? `HST # ${company.hst_number}` : 'Page 1 of 1'}
+      footerNote={company?.hst_number ? `HST # ${company.hst_number}` : inv.items.some((it) => it.room || it.code) ? `${inv.number} · end of document` : 'Page 1 of 1'}
     >
       {paid && !isEst && (
         <div className="absolute right-[0.75in] top-[30px] rotate-[-12deg] border-[3px] border-emerald-600/60 text-emerald-700/70 rounded-[10px] px-5 py-1 text-[26px] font-black tracking-[0.25em] pointer-events-none" aria-hidden>
@@ -109,6 +111,7 @@ export function InvoiceDocument({
       </div>
 
       {/* items */}
+      {inv.items.some((it) => it.room || it.code) ? <RoomLines inv={inv} /> : (
       <table className="w-full mt-5 text-[12px] border-collapse">
         <thead>
           <tr style={{ borderBottom: `1.5px solid ${NAVY}` }}>
@@ -143,6 +146,7 @@ export function InvoiceDocument({
           )}
         </tbody>
       </table>
+      )}
 
       {/* totals + payment */}
       <div className="grid grid-cols-[1fr_2.55in] gap-7 mt-5">
@@ -286,5 +290,99 @@ function Row({ label, value, muted }: { label: string; value: string; muted?: bo
       <span className={muted ? 'text-ink-500' : 'text-ink-600'}>{label}</span>
       <span className={`num ${muted ? 'text-ink-500' : 'font-semibold'}`} style={muted ? undefined : { color: NAVY }}>{value}</span>
     </div>
+  )
+}
+
+const nf = (n: number) => Number(n).toLocaleString('en-CA', { maximumFractionDigits: 2 })
+
+/** Room by room: each room's measurements, then its lines with code, activity, how the quantity was measured and the price split. */
+export function RoomLines({ inv }: { inv: Invoice }) {
+  const items = inv.items
+  const [fp, setFp] = useState('')
+  useEffect(() => { let on = true; fingerprint(inv).then((f) => on && setFp(f)).catch(() => {}); return () => { on = false } }, [inv])
+  const groups: { room: string; lines: LineItem[] }[] = []
+  for (const it of items) {
+    const key = it.room || 'General'
+    const g = groups.find((x) => x.room === key) ?? (groups.push({ room: key, lines: [] }), groups[groups.length - 1])
+    g.lines.push(it)
+  }
+  const used = ACTIVITY.filter((a) => items.some((it) => it.activity === a.value))
+  let n = 0
+  return (
+    <>
+      <table className="w-full mt-5 text-[12px] border-collapse">
+        <thead>
+          <tr style={{ borderBottom: `1.5px solid ${NAVY}` }}>
+            <th className="text-left font-bold py-2 pr-2 w-[22px] text-[9px] uppercase tracking-[0.12em] text-ink-500">#</th>
+            <th className="text-left font-bold py-2 px-2 w-[86px] text-[9px] uppercase tracking-[0.12em] text-ink-500">Code</th>
+            <th className="text-left font-bold py-2 px-2 text-[9px] uppercase tracking-[0.12em] text-ink-500">Description</th>
+            <th className="text-right font-bold py-2 px-2 w-[82px] text-[9px] uppercase tracking-[0.12em] text-ink-500">Qty</th>
+            <th className="text-right font-bold py-2 px-2 w-[74px] text-[9px] uppercase tracking-[0.12em] text-ink-500">Unit price</th>
+            <th className="text-right font-bold py-2 pl-2 w-[92px] text-[9px] uppercase tracking-[0.12em] text-ink-500">Amount</th>
+          </tr>
+        </thead>
+        {groups.map((g) => {
+          const r = g.lines.find((l) => l.calc)?.calc?.room
+          const sub = g.lines.reduce((a, l) => a + lineTotal(l), 0)
+          return (
+            <tbody key={g.room}>
+              <tr className="break-after-avoid">
+                <td colSpan={6} className="pt-3 pb-0">
+                  <div className="flex items-baseline justify-between gap-3 rounded-[6px] px-2.5 py-1.5" style={{ background: '#F1F4F8' }}>
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: NAVY }}>{g.room}</span>
+                      {r && (
+                        <span className="text-[10px] text-ink-500 ml-2 num">
+                          {r.length_ft > 0 && r.width_ft > 0 ? `${nf(r.length_ft)} × ${nf(r.width_ft)} ft` : `${nf(r.floor_sf)} sf`}{r.height_ft ? `, ${nf(r.height_ft)} ft high` : ''}
+                          {' · '}floor {nf(r.floor_sf)} sf · walls {nf(Math.max(0, r.wall_gross_sf - r.openings_sf))} sf · perimeter {nf(r.perimeter_lf)} lf
+                          {r.doors || r.windows ? ` · ${r.doors} door${r.doors === 1 ? '' : 's'}, ${r.windows} window${r.windows === 1 ? '' : 's'}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-semibold num whitespace-nowrap" style={{ color: NAVY }}>{money(sub)}</span>
+                  </div>
+                </td>
+              </tr>
+              {g.lines.map((it) => {
+                n++
+                const desc = it.calc ? (it.details ?? '').split('\n').filter((x) => x !== it.calc!.formula).join('\n') : it.details
+                return (
+                  <tr key={it.id} className="border-b border-ink-150 align-top">
+                    <td className="py-2 pr-2 text-ink-400 num text-[10px]">{String(n).padStart(2, '0')}</td>
+                    <td className="py-2 px-2 whitespace-nowrap">
+                      {it.code && <span className="font-mono text-[10px] font-semibold tracking-tight" style={{ color: NAVY }}>{it.code}</span>}
+                      {it.activity && <span title={activityLabel(it.activity)} className="ml-1 inline-flex items-center justify-center min-w-[15px] h-[15px] px-[3px] rounded-[4px] text-[10px] font-bold text-white align-[1px]" style={{ background: COPPER }}>{it.activity === '-' ? '−' : it.activity}</span>}
+                    </td>
+                    <td className="py-2 px-2">
+                      <div className="font-semibold" style={{ color: NAVY }}>{it.description || '—'}</div>
+                      {desc && <div className="text-[10.5px] text-ink-500 mt-0.5 whitespace-pre-line leading-[1.45]">{desc}</div>}
+                      {it.calc && <div className="text-[10.5px] text-ink-600 mt-0.5 leading-[1.45] num">{it.calc.formula}</div>}
+                      {(it.parts || it.xact_code) && (
+                        <div className="text-[9.5px] text-ink-400 mt-0.5 num">
+                          {it.parts && `Material ${money(it.parts.material)} · Labour ${money(it.parts.labour)} · Equipment ${money(it.parts.equipment)} per ${it.unit || 'unit'}`}
+                          {it.parts && it.xact_code && ' · '}
+                          {it.xact_code && `Insurer code ${it.xact_code}`}
+                        </div>
+                      )}
+                      {it.taxable === false && <div className="text-[9px] text-ink-400 mt-0.5 uppercase tracking-wider">Tax exempt</div>}
+                    </td>
+                    <td className="py-2 px-2 text-right num text-ink-700 whitespace-nowrap">
+                      {nf(Number(it.qty))}
+                      {it.unit ? <span className="text-ink-400"> {it.unit}</span> : null}
+                    </td>
+                    <td className="py-2 px-2 text-right num text-ink-700">{money(it.rate)}</td>
+                    <td className="py-2 pl-2 text-right num font-semibold" style={{ color: NAVY }}>{money(lineTotal(it))}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          )
+        })}
+      </table>
+      <p className="mt-1.5 text-[9.5px] text-ink-400 leading-[1.5]">
+        {used.length > 0 && <>Activity: {used.map((a) => `${a.value === '-' ? '−' : a.value} ${a.label.toLowerCase()}`).join(' · ')}. Doors (3 × 7 ft) and windows (3 × 5 ft) are taken off wall areas unless openings were measured. </>}
+        {fp && <>Fingerprint <b className="font-mono text-ink-600 tracking-tight">{fp}</b>: scan the code at the top to check this copy matches the current version.</>}
+      </p>
+    </>
   )
 }
