@@ -142,7 +142,18 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
   if (!f || !totals) return null
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setF((p) => (p ? { ...p, [k]: v } : p))
-  const setItem = (idx: number, patch: Partial<LineItem>) => set('items', f.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)))
+  const setItem = (idx: number, patch: Partial<LineItem>) => set('items', f.items.map((it, i) => {
+    if (i !== idx) return it
+    const next = { ...it, ...patch }
+    // A measured quantity changed by hand no longer matches its formula: say so instead of showing the old working
+    if ('qty' in patch && it.calc && Number(patch.qty) !== it.calc.qty) {
+      next.details = (it.details ?? '').split('\n').filter((x) => x !== it.calc!.formula).concat(`Quantity set by hand (measured ${it.calc.qty} ${it.unit ?? ''})`.trim()).join('\n')
+      delete next.calc
+    }
+    // A unit price changed by hand no longer matches the material / labour / equipment split
+    if ('rate' in patch && it.parts && Number(patch.rate) !== it.rate) delete next.parts
+    return next
+  }))
   const clientProjects = projects.filter((p) => !f.client_id || p.client_id === f.client_id)
 
   const pickClient = (cid: string) => {
@@ -313,6 +324,7 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
                           const preset = presets.find((p) => p.description === v)
                           setItem(idx, preset && !Number(it.rate) ? { description: v, unit: preset.unit ?? '', rate: preset.rate } : { description: v })
                         }} placeholder="Type or pick a service" className={cn('font-medium', showErr && idx === 0 && !f.items.some((i) => i.description.trim()) && 'border-red-300 bg-red-50/30')} />
+                        {(it.code || it.room) && <p className="mt-1 text-2xs text-ink-500">{it.room && <b className="text-ink-700">{it.room}</b>}{it.room && it.code && ' · '}{it.code && <span className="font-mono">{it.code}{it.activity ? ` ${it.activity}` : ''}</span>}</p>}
                         {(expanded[it.id] || it.details) && <Textarea rows={2} value={it.details ?? ''} onChange={(e) => setItem(idx, { details: e.target.value })} placeholder="Additional details (shown under the item)" className="mt-1.5 text-xs" />}
                       </td>
                       <td data-label="Qty" className="px-1 py-2"><AmountInput prefix="" fixed={false} value={it.qty} onValue={(n) => setItem(idx, { qty: n ?? 0 })} /></td>

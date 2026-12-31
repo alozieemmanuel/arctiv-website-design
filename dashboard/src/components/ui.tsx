@@ -390,7 +390,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[8vh] overflow-y-auto">
       <div className="fixed inset-0 bg-navy-950/30 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
-      <div className={cn('relative w-full bg-white rounded-2xl shadow-pop border border-ink-150 animate-scale-in', width)}>
+      <div role="dialog" aria-modal="true" className={cn('relative w-full bg-white rounded-2xl shadow-pop border border-ink-150 animate-scale-in', width)}>
         <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-900">{title}</h2>

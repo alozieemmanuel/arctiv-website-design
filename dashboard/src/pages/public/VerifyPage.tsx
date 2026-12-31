@@ -31,6 +31,7 @@ export function VerifyPage() {
   const { code = '' } = useParams()
   const [v, setV] = useState<Verified | null>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'missing'>('loading')
+  const [fp, setFp] = useState<string | null>(null)
 
   const ref = parseVerifyCode(code)
   const refKey = ref ? ref.kind + ref.id : ''
@@ -43,6 +44,8 @@ export function VerifyPage() {
         setState(d ? 'ok' : 'missing')
       })
       .catch(() => setState('missing'))
+    // Estimates: the fingerprint of the current version, to compare with the one printed on the copy
+    if (r.kind === 'i') db.rpc<string | null>('estimate_fingerprint', { p_id: r.id }).then(setFp).catch(() => setFp(null))
   }, [code, refKey])
 
   if (ref && state === 'loading') return <div className="min-h-screen flex items-center justify-center"><Spinner className="w-6 h-6" /></div>
@@ -63,6 +66,7 @@ export function VerifyPage() {
         ...(v.kind === 'invoice' && !isVoid ? [['Status', v.status === 'paid' || Number(v.balance) <= 0 ? 'Paid in full' : Number(v.paid) > 0 ? `${money(Number(v.paid))} paid · ${money(Number(v.balance))} due` : `${money(Number(v.balance))} due`] as [string, string]] : []),
         ...(v.kind === 'estimate' && ['accepted', 'converted'].includes(v.status ?? '') ? [['Status', 'Approved by the client'] as [string, string]] : []),
         ...(v.signed ? [['Signed', fmtDate(v.signed)] as [string, string]] : []),
+        ...(v.kind === 'estimate' && fp ? [['Fingerprint', fp] as [string, string]] : []),
       ]
     : []
 
@@ -93,6 +97,7 @@ export function VerifyPage() {
               ))}
             </dl>
             <p className="px-6 pb-5 text-xs text-ink-500 leading-relaxed">
+              {v.kind === 'estimate' && fp && <>The fingerprint is printed at the end of the line items on the PDF and at the top of the Excel file. If it matches, every line, quantity and price on your copy is the current version. </>}
               Check these details against your copy. If anything is different, the copy may have been changed: contact us{company?.phone ? ` at ${company.phone}` : ''}{company?.email ? ` or ${company.email}` : ''} before paying or signing.
             </p>
           </div>

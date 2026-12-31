@@ -1,6 +1,6 @@
 /* Room measurements, the price book and estimates built from them.
    Every number is quantity x Arctiv's own unit price, so the estimate can be explained line by line. */
-import type { Invoice, LineItem, PriceBasis, PriceItem, Room } from './types'
+import type { Invoice, LineActivity, LineCalc, LineItem, PriceBasis, PriceItem, Room } from './types'
 import { uid } from './calc'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -56,42 +56,141 @@ export function roomQty(item: Pick<PriceItem, 'basis' | 'waste_pct'>, room: Room
   return r2(base * (1 + (Number(item.waste_pct) || 0) / 100))
 }
 
+/** What each activity code means, shown on the estimate and its breakdown. */
+export const ACTIVITY: { value: LineActivity; label: string; hint: string }[] = [
+  { value: '+', label: 'Replace', hint: 'New material and installation' },
+  { value: '-', label: 'Remove', hint: 'Removal labour only' },
+  { value: '&', label: 'Remove & replace', hint: 'Remove the old, install new' },
+  { value: 'R', label: 'Detach & reset', hint: 'Take out and put the same item back' },
+  { value: 'I', label: 'Install only', hint: 'Labour to install, material supplied' },
+  { value: 'M', label: 'Material only', hint: 'Material without installation' },
+]
+export const activityLabel = (a?: LineActivity | null) => ACTIVITY.find((x) => x.value === a)?.label ?? ''
+
+/** Standard openings used when a room has no measured openings: a door 3 × 7 ft, a window 3 × 5 ft. */
+export const DOOR_SF = 21
+export const WINDOW_SF = 15
+export const DOOR_WIDTH_FT = 3
+
+const f = (n: number) => n.toLocaleString('en-CA', { maximumFractionDigits: 2 })
+
+/**
+ * How one price item's quantity is measured in one room, every step written out.
+ * Doors and windows are always taken off wall areas; door widths come off baseboard and flood cuts.
+ */
+export function measureLine(item: Pick<PriceItem, 'basis' | 'waste_pct' | 'unit'>, r: Room): LineCalc | null {
+  const L = Number(r.length_ft) || 0
+  const W = Number(r.width_ft) || 0
+  const H = Number(r.height_ft) || 0
+  const c = roomCalc(r)
+  const irregular = Number(r.area_sf) > 0
+  const perimText = L > 0 && W > 0 && !irregular ? `2 × (${f(L)} + ${f(W)})` : `perimeter ${f(c.perimeter_lf)}`
+  const doors = Number(r.doors) || 0
+  const windows = Number(r.windows) || 0
+  const measuredOpenings = Number(r.openings_sf) > 0
+  const openings = measuredOpenings ? Number(r.openings_sf) : doors * DOOR_SF + windows * WINDOW_SF
+  const cut = Math.min(Number(r.flood_cut_ft) || 0, H || Infinity)
+  const room: LineCalc['room'] = { name: r.name, level: r.level, length_ft: L, width_ft: W, height_ft: H, floor_sf: c.floor_sf, perimeter_lf: c.perimeter_lf, wall_gross_sf: r2(c.perimeter_lf * H), openings_sf: r2(openings), doors, windows, flood_cut_ft: cut }
+  const openText = measuredOpenings ? `openings ${f(openings)} sf (measured)` : [doors && `${doors} door${doors > 1 ? 's' : ''} × ${DOOR_SF}`, windows && `${windows} window${windows > 1 ? 's' : ''} × ${WINDOW_SF}`].filter(Boolean).join(' + ')
+  let gross = 0
+  let deduct = 0
+  let formula = ''
+  switch (item.basis) {
+    case 'floor_sf':
+    case 'ceiling_sf':
+      gross = c.floor_sf
+      formula = irregular ? `${item.basis === 'floor_sf' ? 'Floor' : 'Ceiling'} area measured ${f(gross)} sf` : `${item.basis === 'floor_sf' ? 'Floor' : 'Ceiling'} ${f(L)} × ${f(W)} = ${f(gross)} sf`
+      break
+    case 'wall_sf':
+      gross = r2(c.perimeter_lf * H)
+      deduct = Math.min(r2(openings), gross)
+      formula = `Walls ${perimText} × ${f(H)} = ${f(gross)} sf` + (deduct ? `, less ${openText} = ${f(deduct)} sf` : '')
+      break
+    case 'perimeter_lf':
+      gross = c.perimeter_lf
+      deduct = Math.min(r2(doors * DOOR_WIDTH_FT), gross)
+      formula = `Perimeter ${perimText} = ${f(gross)} lf` + (deduct ? `, less ${doors} door opening${doors > 1 ? 's' : ''} × ${DOOR_WIDTH_FT} = ${f(deduct)} lf` : '')
+      break
+    case 'flood_cut_sf':
+      if (!cut) return null
+      gross = r2(c.perimeter_lf * cut)
+      deduct = Math.min(r2(doors * DOOR_WIDTH_FT * cut), gross)
+      formula = `Flood cut ${perimText} × ${f(cut)} ft high = ${f(gross)} sf` + (deduct ? `, less ${doors} door${doors > 1 ? 's' : ''} × ${DOOR_WIDTH_FT} × ${f(cut)} = ${f(deduct)} sf` : '')
+      break
+    case 'room':
+      gross = 1
+      formula = '1 room'
+      break
+    default:
+      return null
+  }
+  const net = r2(Math.max(0, gross - deduct))
+  if (net <= 0) return null
+  const waste = Number(item.waste_pct) || 0
+  const qty = r2(net * (1 + waste / 100))
+  if (deduct) formula += `. Net ${f(net)} ${item.unit}`
+  if (waste) formula += `, plus ${f(waste)}% waste = ${f(qty)} ${item.unit}`
+  return { basis: item.basis, room, formula, gross: r2(gross), deduct: r2(deduct), net, waste_pct: waste, qty }
+}
+
 export interface EstimateLine {
   item: PriceItem
   qty: number
   /** How the quantity was measured, room by room */
   breakdown: string
+  /** One entry per room the item was measured in */
+  rooms: LineCalc[]
 }
 
-/** Build estimate lines: per-room quantities are summed, with the rooms listed in the details. */
+/** Build estimate lines: per-room quantities (summed here for the picker; split per room on the estimate). */
 export function buildLines(items: PriceItem[], rooms: Room[], extraQty: Record<string, number> = {}): EstimateLine[] {
   const out: EstimateLine[] = []
   for (const it of items) {
     if (it.basis === 'manual' || it.basis === 'days') {
       const q = Number(extraQty[it.id]) || 0
-      if (q > 0) out.push({ item: it, qty: q, breakdown: it.basis === 'days' ? `${q} days` : '' })
+      if (q > 0) out.push({ item: it, qty: q, breakdown: it.basis === 'days' ? `${q} days` : '', rooms: [] })
       continue
     }
-    const parts = rooms.map((r) => ({ r, q: roomQty(it, r) ?? 0 })).filter((p) => p.q > 0)
-    const qty = r2(parts.reduce((a, p) => a + p.q, 0))
+    const parts = rooms.map((r) => measureLine(it, r)).filter((c): c is LineCalc => !!c && c.qty > 0)
+    const qty = r2(parts.reduce((a, p) => a + p.qty, 0))
     if (qty <= 0) continue
-    const unit = it.unit
-    const waste = Number(it.waste_pct) > 0 ? ` (includes ${it.waste_pct}% waste)` : ''
-    out.push({ item: it, qty, breakdown: parts.map((p) => `${p.r.name} ${p.q.toLocaleString('en-CA')} ${unit}`).join(' · ') + waste })
+    out.push({ item: it, qty, breakdown: parts.map((p) => `${p.room.name} ${f(p.qty)} ${it.unit}`).join(' · '), rooms: parts })
   }
   return out
 }
 
-export const toLineItems = (lines: EstimateLine[]): LineItem[] =>
-  lines.map((l) => ({
-    id: uid(),
-    description: l.item.name,
-    details: [l.item.description, l.breakdown].filter(Boolean).join('\n'),
-    qty: l.qty,
-    unit: l.item.unit,
-    rate: Number(l.item.rate),
-    taxable: l.item.taxable,
-  }))
+/** The unit price split, when the price book has one. */
+export function priceParts(it: Pick<PriceItem, 'material_rate' | 'labour_rate' | 'equipment_rate'>) {
+  const m = Number(it.material_rate) || 0
+  const l = Number(it.labour_rate) || 0
+  const e = Number(it.equipment_rate) || 0
+  return m + l + e > 0 ? { material: m, labour: l, equipment: e } : undefined
+}
+
+/** Estimate lines, one per item per room, each carrying its code, activity, price split and measurements. */
+export const toLineItems = (lines: EstimateLine[]): LineItem[] => {
+  const base = (it: PriceItem) => ({
+    description: it.name,
+    unit: it.unit,
+    rate: Number(it.rate),
+    taxable: it.taxable,
+    code: it.code ?? undefined,
+    activity: it.activity ?? undefined,
+    parts: priceParts(it),
+    xact_code: it.xact_code ?? undefined,
+  })
+  const out: LineItem[] = []
+  // Room by room, in the order the rooms were measured; then items not measured per room
+  const roomOrder = [...new Set(lines.flatMap((l) => l.rooms.map((r) => r.room.name)))]
+  for (const name of roomOrder) {
+    for (const l of lines) {
+      const c = l.rooms.find((r) => r.room.name === name)
+      if (c) out.push({ id: uid(), ...base(l.item), qty: c.qty, room: name, calc: c, details: [l.item.description, c.formula].filter(Boolean).join('\n') })
+    }
+  }
+  for (const l of lines.filter((x) => !x.rooms.length)) out.push({ id: uid(), ...base(l.item), qty: l.qty, details: [l.item.description, l.breakdown].filter(Boolean).join('\n') })
+  return out
+}
 
 /** Hand generated line items to the estimate editor */
 export const DRAFT_KEY = 'arctiv-estimate-draft'

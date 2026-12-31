@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { PdfButton } from '@/components/PdfButton'
 import { FitWidth } from '@/components/FitWidth'
 import { pdfName } from '@/lib/pdf'
-import { ArrowLeft, Send, Link2, Pencil, MoreHorizontal, Copy, Ban, Trash2, BellRing, Wallet, ArrowRightLeft, ExternalLink, CreditCard, CheckCircle2, Eye } from 'lucide-react'
+import { FileSpreadsheet, ArrowLeft, Send, Link2, Pencil, MoreHorizontal, Copy, Ban, Trash2, BellRing, Wallet, ArrowRightLeft, ExternalLink, CreditCard, CheckCircle2, Eye } from 'lucide-react'
 import { Button, Card, Dropdown, Empty, MenuItem } from '@/components/ui'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Confirm, PaymentDialog, SendDialog } from '@/components/dialogs'
@@ -15,6 +15,9 @@ import { ago, daysOverdue, fmtDate, invoiceDisplayStatus, money, PAYMENT_METHODS
 import { cn } from '@/lib/cn'
 import { appUrl } from '@/lib/supabase'
 import { ProgressBilling } from '@/components/ProgressBilling'
+import { EstimateChanges } from '@/components/EstimateChanges'
+import { estimateXlsx, saveBlob } from '@/lib/estimateFile'
+import { verifyUrl } from '@/lib/verify'
 import { STAGE_LABEL } from '@/lib/billing'
 
 export const publicUrl = (path: string) => appUrl(path)
@@ -82,6 +85,7 @@ export function InvoiceView() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PdfButton filename={pdfName(inv.number, inv.bill_to?.name)}>PDF</PdfButton>
+          {isEst && inv.items.some((it) => it.room || it.code) && <Button icon={<FileSpreadsheet className="w-3.5 h-3.5" />} onClick={async () => saveBlob(await estimateXlsx(inv, company, verifyUrl('i', inv.id)), `${inv.number} ${inv.bill_to?.name ?? ''}.xlsx`.replace(' .', '.'))}>Excel</Button>}
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/${inv.id}/edit`)} disabled={inv.status === 'void'}>Edit</Button>
           <div className="sm:order-last">
             <Dropdown className="max-sm:-right-20" trigger={<Button variant="secondary" className="px-2"><MoreHorizontal className="w-4 h-4" /></Button>}>
@@ -142,6 +146,7 @@ export function InvoiceView() {
             />
           </Card>
 
+          {isEst && <EstimateChanges estimate={inv} />}
           {hasSchedule && <ProgressBilling estimate={inv} invoices={invoices} />}
           {!isEst && inv.billing_stage && srcEst && (
             <Card className="p-4">
