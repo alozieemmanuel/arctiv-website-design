@@ -7,11 +7,18 @@ import { db } from '@/lib/db'
 import { invalidate, useTable } from '@/lib/store'
 import { ACTIVITY, BASIS, STARTER_ITEMS, basisLabel, priceHistory, type HistoryPrice } from '@/lib/measure'
 import { UNITS, fmtDate, money } from '@/lib/format'
-import type { PriceItem } from '@/lib/types'
+import type { PriceIndex, PriceItem, PriceObservation } from '@/lib/types'
+import { IndexCard, IndexReviewDialog, PriceSources } from '@/components/PriceBaseline'
+import { evidenceFor, indexSuggestion, latestPeriod, scaleItem, type IndexSuggestion } from '@/lib/baseline'
 
 export function PriceBook() {
   const { data: items, loading } = useTable('price_items')
   const { data: invoices } = useTable('invoices')
+  const { data: observations } = useTable('price_observations')
+  const { data: indexes } = useTable('price_indexes')
+  const [review, setReview] = useState(false)
+  const latest = latestPeriod(indexes)
+  const suggestions = useMemo(() => items.filter((i) => i.active).map((i) => [i, indexSuggestion(i, indexes)] as [PriceItem, IndexSuggestion | null]).filter((x): x is [PriceItem, IndexSuggestion] => !!x[1]), [items, indexes])
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<Partial<PriceItem> | null>(null)
   const [learn, setLearn] = useState(false)
@@ -54,6 +61,7 @@ export function PriceBook() {
           </>
         }
       />
+      <IndexCard indexes={indexes} suggestions={suggestions.length} onReview={() => setReview(true)} />
       {unpriced > 0 && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
           {unpriced} item{unpriced === 1 ? ' has' : 's have'} no price yet. Items at $0 are skipped when an estimate is built.
@@ -85,7 +93,7 @@ export function PriceBook() {
               </thead>
               <tbody>
                 {groups.map(([cat, list]) => (
-                  <Group key={cat} cat={cat} list={list} onEdit={setEdit} />
+                  <Group key={cat} cat={cat} list={list} onEdit={setEdit} observations={observations} indexes={indexes} />
                 ))}
               </tbody>
             </table>
@@ -93,13 +101,14 @@ export function PriceBook() {
         )}
         {items.length > 0 && <div className="p-3 border-t border-ink-100"><Button size="xs" variant="ghost" loading={busy} icon={<Sparkles className="w-3 h-3" />} onClick={addStarter}>Add common restoration items</Button></div>}
       </Card>
-      <ItemDialog item={edit} categories={categories} onClose={() => setEdit(null)} />
-      <LearnDialog open={learn} onClose={() => setLearn(false)} history={priceHistory(invoices)} items={items} />
+      <ItemDialog item={edit} categories={categories} onClose={() => setEdit(null)} observations={observations} indexes={indexes} latest={latest} />
+      <LearnDialog open={learn} onClose={() => setLearn(false)} history={priceHistory(invoices)} items={items} latest={latest} />
+      <IndexReviewDialog open={review} onClose={() => setReview(false)} rows={suggestions} latest={latest} />
     </>
   )
 }
 
-function Group({ cat, list, onEdit }: { cat: string; list: PriceItem[]; onEdit: (p: PriceItem) => void }) {
+function Group({ cat, list, onEdit, observations, indexes }: { cat: string; list: PriceItem[]; onEdit: (p: PriceItem) => void; observations: PriceObservation[]; indexes: PriceIndex[] }) {
   return (
     <>
       <tr><td colSpan={5} className="px-4 pt-4 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-ink-400">{cat}</td></tr>
@@ -113,7 +122,10 @@ function Group({ cat, list, onEdit }: { cat: string; list: PriceItem[]; onEdit: 
           </td>
           <td className="td text-ink-600 text-sm">{basisLabel(i.basis)}</td>
           <td className="td text-right num text-ink-500">{Number(i.waste_pct) ? `${i.waste_pct}%` : ''}</td>
-          <td className="td text-right num font-semibold">{Number(i.rate) > 0 ? <>{money(i.rate)}<span className="text-ink-400 font-normal"> / {i.unit}</span></> : <Badge tone="amber">Set price</Badge>}</td>
+          <td className="td text-right num font-semibold">
+            {Number(i.rate) > 0 ? <>{money(i.rate)}<span className="text-ink-400 font-normal"> / {i.unit}</span></> : <Badge tone="amber">Set price</Badge>}
+            <Hints item={i} observations={observations} indexes={indexes} />
+          </td>
           <td className="td text-right text-xs text-ink-500">{i.times_used ? `${i.times_used}×` : ''}{i.last_used ? ` · ${fmtDate(i.last_used, 'MMM yyyy')}` : ''}</td>
         </tr>
       ))}
@@ -121,7 +133,19 @@ function Group({ cat, list, onEdit }: { cat: string; list: PriceItem[]; onEdit: 
   )
 }
 
-function ItemDialog({ item, categories, onClose }: { item: Partial<PriceItem> | null; categories: string[]; onClose: () => void }) {
+function Hints({ item, observations, indexes }: { item: PriceItem; observations: PriceObservation[]; indexes: PriceIndex[] }) {
+  const ins = evidenceFor(item, observations).insurer
+  const sug = indexSuggestion(item, indexes)
+  if (!ins && !sug) return null
+  return (
+    <div className="text-2xs font-normal text-ink-500 mt-0.5 space-y-px">
+      {ins && <div>Insurers {money(ins.median)} · {ins.count}×</div>}
+      {sug && <div className={sug.pct >= 0 ? 'text-copper-700' : 'text-emerald-700'}>Index {sug.pct > 0 ? '+' : ''}{sug.pct.toFixed(1)}% → {money(sug.suggested)}</div>}
+    </div>
+  )
+}
+
+function ItemDialog({ item, categories, onClose, observations, indexes, latest }: { item: Partial<PriceItem> | null; categories: string[]; onClose: () => void; observations: PriceObservation[]; indexes: PriceIndex[]; latest: string | null }) {
   const [f, setF] = useState<Partial<PriceItem>>({})
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState(false)
@@ -139,6 +163,8 @@ function ItemDialog({ item, categories, onClose }: { item: Partial<PriceItem> | 
     setBusy(true)
     try {
       const { id: _i, created_at: _c, ...row } = f as PriceItem
+      // A new or changed price is set against the latest published index quarter
+      if (latest && (!item.id || Number(row.rate) !== Number(item.rate) || !item.index_period)) row.index_period = latest
       if (item.id) await db.update('price_items', item.id, row)
       else await db.insert('price_items', { ...row, source: row.source ?? 'manual' })
       invalidate('price_items')
@@ -182,6 +208,7 @@ function ItemDialog({ item, categories, onClose }: { item: Partial<PriceItem> | 
           </Field>
           <Field label="Insurer code" className="col-span-2" hint="Optional: the code the adjuster's estimating system uses for the same work, copied from one of their estimates"><Input value={f.xact_code ?? ''} onChange={(e) => set('xact_code', e.target.value.slice(0, 20))} placeholder="e.g. DRY 1/2" className="font-mono" /></Field>
           <Field label="Description on the estimate" className="col-span-2"><Textarea rows={2} value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} placeholder="Shown under the item on the estimate" /></Field>
+          {item.id && <PriceSources item={item as PriceItem} draft={f} observations={observations} indexes={indexes} onRate={(r) => setF((p) => ({ ...p, ...scaleItemDraft(p, r) }))} onDivision={(d) => set('index_division', d)} />}
           <div className="col-span-2 flex flex-wrap gap-5">
             <Switch checked={f.taxable !== false} onChange={(v) => set('taxable', v)} label="HST applies" />
             <Switch checked={f.active !== false} onChange={(v) => set('active', v)} label="Active" />
@@ -193,7 +220,7 @@ function ItemDialog({ item, categories, onClose }: { item: Partial<PriceItem> | 
   )
 }
 
-function LearnDialog({ open, onClose, history, items }: { open: boolean; onClose: () => void; history: HistoryPrice[]; items: PriceItem[] }) {
+function LearnDialog({ open, onClose, history, items, latest }: { open: boolean; onClose: () => void; history: HistoryPrice[]; items: PriceItem[]; latest: string | null }) {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const byName = new Map(items.map((i) => [`${i.name.toLowerCase()}|${i.unit}`, i]))
@@ -208,7 +235,7 @@ function LearnDialog({ open, onClose, history, items }: { open: boolean; onClose
       let added = 0
       let updated = 0
       for (const h of history.filter((x) => picked.has(key(x)))) {
-        const row = { rate: h.rate, times_used: h.count, last_used: h.last }
+        const row = { rate: h.rate, times_used: h.count, last_used: h.last, ...(latest ? { index_period: latest } : {}) }
         const have = byName.get(key(h))
         if (have) { await db.update('price_items', have.id, row); updated++ }
         else { await db.insert('price_items', { ...row, name: h.name, unit: h.unit, basis: h.basis, category: h.category, source: 'history', waste_pct: 0, taxable: true, active: true }); added++ }
@@ -248,4 +275,9 @@ function LearnDialog({ open, onClose, history, items }: { open: boolean; onClose
       )}
     </Modal>
   )
+}
+
+/** Moves the price and keeps the material / labour / equipment split in proportion */
+function scaleItemDraft(p: Partial<PriceItem>, rate: number): Partial<PriceItem> {
+  return scaleItem({ ...(p as PriceItem), rate: Number(p.rate) || 0 }, rate)
 }

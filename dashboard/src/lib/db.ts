@@ -23,6 +23,8 @@ const ORDER: Partial<Record<TableName, string>> = {
   time_entries: 'clock_in',
   calls: 'started_at',
   price_items: 'name',
+  price_indexes: 'ref_period',
+  price_observations: 'observed_on',
   rooms: 'created_at',
   crew: 'name',
 }

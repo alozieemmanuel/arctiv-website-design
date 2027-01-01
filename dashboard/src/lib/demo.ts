@@ -7,8 +7,64 @@ import type { Company, Doc, Invoice, LineItem, Payment, PortalData, Staff, Table
 import { computeTotals, uid } from './calc'
 import { buildLines, toLineItems } from './measure'
 import { fingerprint } from './estimateFile'
+import { observationsFor } from './baseline'
 
-const KEY = 'arctiv-hub-demo-v8'
+const KEY = 'arctiv-hub-demo-v9'
+
+// Statistics Canada table 18-10-0289-01, Toronto, residential buildings (published figures)
+const BCPI: [string, string, number, string][] = [
+  ['composite','2025-07-01',105.9,'2026-01-27'],
+  ['composite','2025-10-01',106.4,'2026-04-28'],
+  ['composite','2026-01-01',106.5,'2026-10-29'],
+  ['composite','2026-04-01',105.8,'2026-10-29'],
+  ['composite','2026-07-01',106.2,'2026-10-29'],
+  ['openings','2025-07-01',105.5,'2026-01-27'],
+  ['openings','2025-10-01',106.3,'2026-04-28'],
+  ['openings','2026-01-01',106.7,'2026-10-29'],
+  ['openings','2026-04-01',107.1,'2026-10-29'],
+  ['openings','2026-07-01',107.7,'2026-10-29'],
+  ['finishes','2025-07-01',111.3,'2026-01-27'],
+  ['finishes','2025-10-01',114.3,'2026-04-28'],
+  ['finishes','2026-01-01',113.2,'2026-10-29'],
+  ['finishes','2026-04-01',111.6,'2026-10-29'],
+  ['finishes','2026-07-01',112.8,'2026-10-29'],
+  ['plumbing','2025-07-01',113.1,'2026-01-27'],
+  ['plumbing','2025-10-01',114.5,'2026-04-28'],
+  ['plumbing','2026-01-01',118.5,'2026-10-29'],
+  ['plumbing','2026-04-01',120.1,'2026-10-29'],
+  ['plumbing','2026-07-01',120.7,'2026-10-29'],
+  ['hvac','2025-07-01',110.2,'2026-01-27'],
+  ['hvac','2025-10-01',111.8,'2026-04-28'],
+  ['hvac','2026-01-01',114.5,'2026-10-29'],
+  ['hvac','2026-04-01',115.8,'2026-10-29'],
+  ['hvac','2026-07-01',116.7,'2026-10-29'],
+  ['electrical','2025-07-01',106.4,'2026-01-27'],
+  ['electrical','2025-10-01',105.4,'2026-04-28'],
+  ['electrical','2026-01-01',106.5,'2026-10-29'],
+  ['electrical','2026-04-01',108.3,'2026-10-29'],
+  ['electrical','2026-07-01',109.3,'2026-10-29'],
+  ['general','2025-07-01',117.9,'2026-01-27'],
+  ['general','2025-10-01',118.3,'2026-04-28'],
+  ['general','2026-01-01',118.9,'2026-10-29'],
+  ['general','2026-04-01',119.6,'2026-10-29'],
+  ['general','2026-07-01',120.1,'2026-10-29'],
+  ['demolition','2025-07-01',104.1,'2026-01-27'],
+  ['demolition','2025-10-01',104.1,'2026-04-28'],
+  ['demolition','2026-01-01',104.1,'2026-10-29'],
+  ['demolition','2026-04-01',104.1,'2026-10-29'],
+  ['demolition','2026-07-01',106.6,'2026-10-29'],
+  ['wood','2025-07-01',101.2,'2026-01-27'],
+  ['wood','2025-10-01',100.2,'2026-04-28'],
+  ['wood','2026-01-01',101.4,'2026-10-29'],
+  ['wood','2026-04-01',98.9,'2026-10-29'],
+  ['wood','2026-07-01',98.3,'2026-10-29'],
+  ['thermal','2025-07-01',109.0,'2026-01-27'],
+  ['thermal','2025-10-01',111.2,'2026-04-28'],
+  ['thermal','2026-01-01',112.7,'2026-10-29'],
+  ['thermal','2026-04-01',113.3,'2026-10-29'],
+  ['thermal','2026-07-01',113.6,'2026-10-29'],
+]
+
 type DB = { [K in TableName]: Tables[K][] }
 
 /** Sample codes and price splits for the demo price book (material, labour, equipment add up to the unit price) */
@@ -403,11 +459,25 @@ function seed(): DB {
     al('a4', 'estimate48', 'p5', 'skipped', 'AR-26-105 already has an estimate', 4, 10),
     al('a5', 'digest', 'all', 'sent', 'Daily job file check: 3 jobs need attention', 1, 7),
   ]
+  // Price baselines: Statistics Canada's Toronto index, prices approved on past jobs, supplier quotes
+  const price_indexes: Tables['price_indexes'][] = BCPI.map(([division, ref_period, value, released_on]) => ({ division, ref_period, value, released_on }))
+  // Most prices were set against the index a year ago, so the price book has index updates to suggest
+  for (const p of price_items) p.index_period = ['pb1', 'pb2', 'pb3'].includes(p.id) ? '2026-07-01' : '2025-07-01'
+  const price_observations: Tables['price_observations'][] = []
+  for (const inv of invoices) for (const o of observationsFor(inv, projects.find((p) => p.id === inv.project_id), price_items, price_observations)) price_observations.push({ ...o, id: uid(), created_at: iso(5) })
+  const ob = (item: string, source: 'insurer' | 'supplier', event: 'accepted' | 'paid' | 'quote', rate: number, party: string, ago: number, notes?: string) => {
+    const p = price_items.find((x) => x.id === item)!
+    price_observations.push({ id: uid(), price_item_id: p.id, code: p.code, name: p.name, unit: p.unit, rate, source, event, party, observed_on: day(ago), notes: notes ?? null, created_at: iso(ago) })
+  }
+  ob('pb1', 'insurer', 'accepted', 1.3, 'Aviva Canada', 80); ob('pb1', 'insurer', 'paid', 1.4, 'Intact Insurance', 120); ob('pb1', 'insurer', 'paid', 1.25, 'Wawanesa', 200)
+  ob('pb2', 'insurer', 'accepted', 0.45, 'Intact Insurance', 120)
+  ob('pb3', 'insurer', 'accepted', 2.05, 'Aviva Canada', 80); ob('pb3', 'insurer', 'paid', 2.2, 'TD Insurance', 150)
+  ob('pb9', 'supplier', 'quote', 3.05, 'GTA Building Supply (sample)', 14, 'Drywall 1/2" sheets, tape and compound, per sq ft, material only')
   return {
     company_settings: [company],
     clients, projects, invoices, payments, documents, inquiries, activity,
     crew, visits, job_photos: [], drying_logs, expenses, client_updates,
-    price_items, rooms, plan_files: [], estimate_changes: [], time_entries, equipment, equipment_moves, automation_log, calls, text_messages,
+    price_items, rooms, plan_files: [], estimate_changes: [], price_indexes, price_observations, time_entries, equipment, equipment_moves, automation_log, calls, text_messages,
     signatures: [sig('d1', 'corporation_rep', 'Amanda Liu', 'Property Manager'), sig('d1', 'arctiv_rep', 'Arctiv Representative'), sig('d2', 'owner1', 'Daniel Mensah'), sig('d2', 'owner2', 'Priya Mensah'), sig('d2', 'arctiv_rep', 'Arctiv Representative'), sig('d4', 'property_manager', 'Amanda Liu'), sig('d4', 'arctiv_rep', 'Arctiv Representative')],
     staff: [
       { id: 'demo-user', email: 'contact@arctiv.ca', full_name: 'Arctiv Admin', role: 'owner', active: true, created_at: iso(200), joined_at: iso(200) },
@@ -456,9 +526,21 @@ function rollup(invoiceId: string) {
   inv.amount_paid = Math.round(paid * 100) / 100
   Object.assign(inv, computeTotals(inv))
   const due = inv.total - inv.holdback_total
-  if (paid >= due && inv.total > 0) { inv.status = 'paid'; inv.paid_at ??= now() }
+  if (paid >= due && inv.total > 0) { inv.status = 'paid'; inv.paid_at ??= now(); recordPrices(inv) }
   else if (paid > 0) { inv.status = 'partial'; inv.paid_at = null }
   else if (!['void', 'draft'].includes(inv.status)) inv.status = inv.viewed_at ? 'viewed' : 'sent'
+}
+
+/** What the database trigger does: keeps the prices of an accepted estimate or a paid invoice */
+function recordPrices(inv: Invoice) {
+  for (const o of observationsFor(inv, state.projects.find((p) => p.id === inv.project_id), state.price_items, state.price_observations)) state.price_observations.push({ ...o, id: uid(), created_at: now() })
+}
+
+/** Sample mode only: a checksum standing in for the server's seal */
+function demoSeal(body: string) {
+  let h = 2166136261
+  for (let i = 0; i < body.length; i++) h = Math.imul(h ^ body.charCodeAt(i), 16777619)
+  return (h >>> 0).toString(36)
 }
 
 function act(entity_type: string, entity_id: string, action: string, message: string, actor = 'client') {
@@ -604,8 +686,10 @@ export const demoBackend: Backend = {
     const r = rows.find((x) => String(x.id) === String(id))
     if (!r) throw new Error('Not found')
     if (table === 'projects' && (patch as { job_number?: string }).job_number && rows.some((x) => x.id !== r.id && x.job_number === (patch as { job_number?: string }).job_number)) throw new Error('duplicate key value violates unique constraint "projects_job_number_key"')
+    const before = r.status
     Object.assign(r, clone(patch), { updated_at: now() })
     if (table === 'invoices') Object.assign(r, computeTotals(r as unknown as Invoice))
+    if (table === 'invoices' && r.status !== before) recordPrices(r as unknown as Invoice)
     if (table === 'payments') rollup(r.invoice_id as string)
     save()
     return clone(r) as never
@@ -629,6 +713,26 @@ export const demoBackend: Backend = {
     if (fn === 'estimate_fingerprint') {
       const i = state.invoices.find((x) => x.id === args.p_id && x.kind === 'estimate')
       return (i ? await fingerprint(i) : null) as never
+    }
+    if (fn === 'export_arctiv_file') {
+      // Sample mode: the real hub seals the file with AES-256 and a key only the server holds
+      const i = state.invoices.find((x) => x.id === args.p_id && x.kind === 'estimate')
+      if (!i) throw new Error('Estimate not found')
+      const c = state.clients.find((x) => x.id === i.client_id)
+      const p = state.projects.find((x) => x.id === i.project_id)
+      const { public_token: _t, acceptance_signature: _s, ...estimate } = clone(i)
+      const payload = JSON.stringify({ format: 'arctiv-estimate', version: 1, exported_at: now(), exported_by: 'contact@arctiv.ca', company: state.company_settings[0].company_name, fingerprint: await fingerprint(i), estimate, client: c ? { id: c.id, name: c.name } : null, project: p ? { id: p.id, name: p.name, job_number: p.job_number, claim_number: p.claim_number, insurer: p.insurer } : null })
+      act('estimate', i.id, 'arctiv_file', `Arctiv file exported for ${i.number}`, 'staff')
+      save()
+      const body = btoa(unescape(encodeURIComponent(payload)))
+      return `ARCTIV-ESTIMATE/1\n${body}.${demoSeal(body)}` as never
+    }
+    if (fn === 'read_arctiv_file') {
+      const data = String(args.p_data ?? '')
+      if (!data.startsWith('ARCTIV-ESTIMATE/1')) throw new Error('not_arctiv_file')
+      const [body, seal] = data.slice(17).replace(/\s/g, '').split('.')
+      if (!body || seal !== demoSeal(body)) throw new Error('not_genuine')
+      try { return JSON.parse(decodeURIComponent(escape(atob(body)))) as never } catch { throw new Error('not_genuine') }
     }
     if (fn === 'get_estimate_changes') {
       const i = state.invoices.find((x) => x.public_token === args.p_token && x.kind === 'estimate')
@@ -658,6 +762,7 @@ export const demoBackend: Backend = {
       inv.accepted_by = args.p_name
       inv.acceptance_signature = args.p_accept ? args.p_signature : null
       act('estimate', inv.id, inv.status, `Estimate ${inv.number} was ${inv.status} by ${args.p_name || 'the client'}`)
+      recordPrices(inv)
       save()
       return publicInvoice(args.p_token) as never
     }
@@ -697,6 +802,10 @@ export const demoBackend: Backend = {
   },
   async invoke(fn, body) {
     await sleep(500)
+    if (fn === 'price-index') {
+      const latest = state.price_indexes.reduce((a, x) => (x.ref_period > a ? x.ref_period : a), '')
+      return { latest, new_quarter: false, rows: state.price_indexes.length } as never
+    }
     if (fn === 'team') {
       const b = body as { action: string; id?: string; email?: string; full_name?: string; role?: Staff['role'] }
       if (b.action === 'invite') {

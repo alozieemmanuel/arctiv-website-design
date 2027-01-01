@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { useTable } from '@/lib/store'
 import { daysOverdue, fmtDate, invoiceDisplayStatus, money } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { OpenArctivFile } from '@/components/ArctivFile'
 
 export function InvoiceList({ kind }: { kind: 'invoice' | 'estimate' }) {
   const nav = useNavigate()
@@ -50,7 +51,7 @@ export function InvoiceList({ kind }: { kind: 'invoice' | 'estimate' }) {
       <PageHeader
         title={isEst ? 'Estimates' : 'Invoices'}
         subtitle={isEst ? 'Send quotes clients can approve and e-sign online.' : 'Create, send and get paid online. Clients pay by card or e-Transfer.'}
-        actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => nav(isEst ? '/estimates/new' : '/invoices/new')}>{isEst ? 'New estimate' : 'New invoice'}</Button>}
+        actions={<>{isEst && <OpenArctivFile />}<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => nav(isEst ? '/estimates/new' : '/invoices/new')}>{isEst ? 'New estimate' : 'New invoice'}</Button></>}
       />
       <div className={cn('grid gap-3 mb-4', isEst ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4')}>
         {summary.map((s) => (
