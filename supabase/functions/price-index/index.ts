@@ -36,13 +36,18 @@ serve(async (req) => {
     if (!res.ok) return json({ error: `Statistics Canada did not answer (${res.status}). Try again later.` }, 502)
     const out = await res.json()
     const rows: Record<string, unknown>[] = []
-    out.forEach((r: any, i: number) => {
-      if (r?.status !== 'SUCCESS') return
+    // Results don't come back in the order asked, so each is matched by its own coordinate (geography.type.division...)
+    const byMember = Object.fromEntries(Object.entries(DIVISIONS).map(([k, v]) => [v, k]))
+    for (const r of out as any[]) {
+      if (r?.status !== 'SUCCESS') continue
+      const [geo, type, member] = String(r.object?.coordinate ?? '').split('.').map(Number)
+      const division = byMember[member]
+      if (geo !== TORONTO || type !== RESIDENTIAL || !division) continue
       for (const p of r.object?.vectorDataPoint ?? []) {
         if (p.value == null) continue
-        rows.push({ division: keys[i], ref_period: p.refPer, value: p.value, released_on: String(p.releaseTime ?? '').slice(0, 10) || null, vector_id: `v${r.object.vectorId}`, fetched_at: new Date().toISOString() })
+        rows.push({ division, ref_period: p.refPer, value: p.value, released_on: String(p.releaseTime ?? '').slice(0, 10) || null, vector_id: `v${r.object.vectorId}`, fetched_at: new Date().toISOString() })
       }
-    })
+    }
     if (!rows.length) return json({ error: 'Statistics Canada returned no figures' }, 502)
 
     const { data: before } = await db.from('price_indexes').select('ref_period').order('ref_period', { ascending: false }).limit(1)
