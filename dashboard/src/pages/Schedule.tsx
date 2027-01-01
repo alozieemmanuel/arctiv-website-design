@@ -130,7 +130,6 @@ export function Schedule() {
                       </button>
                     )
                   })}
-                  {!items.length && <p className="text-2xs text-ink-300 text-center pt-6 hidden md:block">—</p>}
                 </div>
               </div>
             )
@@ -300,7 +299,7 @@ export function VisitDialog({ open, onClose, visit, initial }: { open: boolean; 
             </Select>
           </Field>
           <Field label="Start" required className="col-span-4 sm:col-span-3"><Input type="datetime-local" value={startLocal} onChange={(e) => setF({ ...f, start_at: e.target.value ? new Date(e.target.value).toISOString() : '' })} /></Field>
-          <Field label="Hours on site" className="col-span-2 sm:col-span-1"><Input type="number" min="0.25" step="0.25" value={hours} onChange={(e) => setHours(Number(e.target.value))} /></Field>
+          <Field label="Hours" className="col-span-2 sm:col-span-1"><Input type="number" min="0.25" step="0.25" value={hours} onChange={(e) => setHours(Number(e.target.value))} /></Field>
           <Field label="Status" className="col-span-6 sm:col-span-2">
             <Select value={f.status ?? 'scheduled'} onChange={(e) => setF({ ...f, status: e.target.value as VisitStatus })}>
               {(Object.keys(VISIT_STATUS) as VisitStatus[]).map((s) => <option key={s} value={s}>{VISIT_STATUS[s]}</option>)}

@@ -64,7 +64,7 @@ export function Clients() {
                     <tr key={c.id} className="tr-link" onClick={() => nav(`/clients/${c.id}`)}>
                       <td className="td"><div className="flex items-center gap-2.5"><Avatar name={c.name} /><div className="min-w-0"><div className="font-medium text-ink-900">{c.name}</div><div className="text-xs text-ink-500 truncate">{[c.city, c.province].filter(Boolean).join(', ')}</div></div></div></td>
                       <td className="td"><Badge tone={TYPE_TONE[c.type] ?? 'gray'}>{CLIENT_TYPES[c.type]}</Badge></td>
-                      <td className="td hidden md:table-cell text-ink-600"><div>{c.contact_name || '—'}</div><div className="text-xs text-ink-400">{c.email}</div></td>
+                      <td className="td hidden md:table-cell text-ink-600">{c.contact_name && <div>{c.contact_name}</div>}<div className={c.contact_name ? 'text-xs text-ink-400' : 'text-sm text-ink-500'}>{c.email}</div></td>
                       <td className="td text-right num">{s.jobs}</td>
                       <td className="td text-right num">{money(s.billed)}</td>
                       <td className="td text-right num font-semibold">{s.balance > 0 ? <span className="text-copper-600">{money(s.balance)}</span> : <span className="text-ink-400">{money(0)}</span>}</td>

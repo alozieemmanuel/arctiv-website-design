@@ -377,15 +377,15 @@ export function InvoiceEditor({ kind: routeKind }: { kind?: 'invoice' | 'estimat
               <PctRow label="Overhead" pct={f.overhead_pct} onPct={(n) => set('overhead_pct', n)} amount={totals.overhead_total} />
               <PctRow label="Profit" pct={f.profit_pct} onPct={(n) => set('profit_pct', n)} amount={totals.profit_total} />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-600">Tax</span>
-                <Select value={String(Number(f.tax_rate))} onChange={(e) => set('tax_rate', Number(e.target.value))} className="h-7 w-[136px] text-xs">
+                <span className="text-ink-600 flex items-center gap-1.5"><span className="w-[60px]">Tax</span>
+                <Select value={String(Number(f.tax_rate))} onChange={(e) => set('tax_rate', Number(e.target.value))} className="h-7 w-[120px] text-xs">
                   <option value="13">HST 13% (ON)</option>
                   <option value="15">HST 15%</option>
                   <option value="5">GST 5%</option>
                   <option value="0">No tax</option>
-                </Select>
+                </Select></span>
+                <span className="num text-ink-900">{money(totals.tax_total)}</span>
               </div>
-              <Row label="" value={money(totals.tax_total)} muted />
               <div className="h-px bg-ink-150" />
               <Row label="Total" value={money(totals.total)} bold />
               {totals.holdback_total > 0 && <Row label={`Holdback ${f.holdback_pct}%`} value={`−${money(totals.holdback_total)}`} muted />}

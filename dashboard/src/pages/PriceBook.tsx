@@ -53,7 +53,7 @@ export function PriceBook() {
     <>
       <PageHeader
         title="Price book"
-        subtitle="Arctiv's own unit prices. Estimates built from room measurements use these, so every number shows its quantity and price."
+        subtitle="Arctiv's unit prices. Every measured estimate uses them."
         actions={
           <>
             <Button icon={<History className="w-3.5 h-3.5" />} onClick={() => setLearn(true)}>Learn from past jobs</Button>
@@ -117,7 +117,7 @@ function Group({ cat, list, onEdit, observations, indexes }: { cat: string; list
           <td className="td">
             {i.code && <span className="font-mono text-[11px] font-semibold text-navy-900 mr-2">{i.code}{i.activity ? ` ${i.activity === '-' ? '−' : i.activity}` : ''}</span>}
             <span className={`font-medium ${i.active ? '' : 'text-ink-400 line-through'}`}>{i.name}</span>
-            {i.source === 'history' && <Badge tone="blue" className="ml-2">From past jobs</Badge>}
+            {i.source === 'history' && <span title="Learned from past jobs" className="inline-flex align-[-2px] ml-1.5 text-ink-300"><History className="w-3.5 h-3.5" /></span>}
             {i.description && <div className="text-xs text-ink-500 truncate max-w-md">{i.description}</div>}
           </td>
           <td className="td text-ink-600 text-sm">{basisLabel(i.basis)}</td>
@@ -136,13 +136,10 @@ function Group({ cat, list, onEdit, observations, indexes }: { cat: string; list
 function Hints({ item, observations, indexes }: { item: PriceItem; observations: PriceObservation[]; indexes: PriceIndex[] }) {
   const ins = evidenceFor(item, observations).insurer
   const sug = indexSuggestion(item, indexes)
-  if (!ins && !sug) return null
-  return (
-    <div className="text-2xs font-normal text-ink-500 mt-0.5 space-y-px">
-      {ins && <div>Insurers {money(ins.median)} · {ins.count}×</div>}
-      {sug && <div className={sug.pct >= 0 ? 'text-copper-700' : 'text-emerald-700'}>Index {sug.pct > 0 ? '+' : ''}{sug.pct.toFixed(1)}% → {money(sug.suggested)}</div>}
-    </div>
-  )
+  const r = Number(item.rate)
+  if (ins && r > 0 && Math.abs(ins.median - r) >= 0.005) return <div className="text-2xs font-normal text-ink-500 mt-0.5" title={`${ins.count} insurer price${ins.count === 1 ? '' : 's'}`}>Insurers {money(ins.median)}</div>
+  if (sug) return <div className={`text-2xs font-normal mt-0.5 ${sug.pct >= 0 ? 'text-copper-700' : 'text-emerald-700'}`} title="Suggested by the Toronto index">{sug.pct > 0 ? '+' : ''}{sug.pct.toFixed(1)}% → {money(sug.suggested)}</div>
+  return null
 }
 
 function ItemDialog({ item, categories, onClose, observations, indexes, latest }: { item: Partial<PriceItem> | null; categories: string[]; onClose: () => void; observations: PriceObservation[]; indexes: PriceIndex[]; latest: string | null }) {
@@ -189,7 +186,7 @@ function ItemDialog({ item, categories, onClose, observations, indexes, latest }
           <Field label="Item name" required error={err && !f.name?.trim()} className="col-span-2"><Input value={f.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Install drywall, tape & finish" autoFocus /></Field>
           <Field label="Category"><ComboInput listId="price-cats" options={categories} value={f.category ?? ''} onChange={(e) => set('category', e.target.value)} /></Field>
           <Field label="Unit"><ComboInput listId="price-units" options={UNITS} value={f.unit ?? ''} onChange={(e) => set('unit', e.target.value)} /></Field>
-          <Field label="Arctiv code" hint="Short and unique, e.g. DRY-HANG"><Input value={f.code ?? ''} onChange={(e) => set('code', e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, '').slice(0, 12))} placeholder="DRY-HANG" className="font-mono" /></Field>
+          <Field label="Arctiv code"><Input value={f.code ?? ''} onChange={(e) => set('code', e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, '').slice(0, 12))} placeholder="DRY-HANG" className="font-mono" /></Field>
           <Field label="Activity"><Select value={f.activity ?? ''} onChange={(e) => set('activity', (e.target.value || null) as PriceItem['activity'])}><option value="">Not set</option>{ACTIVITY.map((a) => <option key={a.value} value={a.value}>{a.value === '-' ? '−' : a.value} {a.label}</option>)}</Select></Field>
           <div className="col-span-2 grid grid-cols-3 gap-3">
             {(['material_rate', 'labour_rate', 'equipment_rate'] as const).map((k) => (
@@ -197,7 +194,7 @@ function ItemDialog({ item, categories, onClose, observations, indexes, latest }
                 <AmountInput value={f[k] ?? null} onValue={(v) => setF((p) => { const n = { ...p, [k]: v ?? 0 }; const sum = (Number(n.material_rate) || 0) + (Number(n.labour_rate) || 0) + (Number(n.equipment_rate) || 0); return { ...n, rate: sum > 0 ? Math.round(sum * 100) / 100 : p.rate } })} />
               </Field>
             ))}
-            <p className="col-span-3 -mt-1.5 text-2xs text-ink-500">Per unit. When you fill these in, the unit price is their total. Adjusters see the split on the estimate.</p>
+            <p className="col-span-3 -mt-1.5 text-2xs text-ink-500">Per unit. Together they make the unit price.</p>
           </div>
           <Field label="Unit price" required><AmountInput value={Number(f.rate ?? 0)} onValue={(v) => setF((p) => ({ ...p, rate: v ?? 0, material_rate: 0, labour_rate: 0, equipment_rate: 0 }))} /></Field>
           <Field label="Waste / overage %" hint="Added to measured quantities"><AmountInput value={Number(f.waste_pct ?? 0)} onValue={(v) => set('waste_pct', v ?? 0)} decimals={0} /></Field>
@@ -206,7 +203,7 @@ function ItemDialog({ item, categories, onClose, observations, indexes, latest }
               {BASIS.map((b) => <option key={b.value} value={b.value}>{b.label}{b.value !== 'manual' ? ` (${b.unit})` : ''}</option>)}
             </Select>
           </Field>
-          <Field label="Insurer code" className="col-span-2" hint="Optional: the code the adjuster's estimating system uses for the same work, copied from one of their estimates"><Input value={f.xact_code ?? ''} onChange={(e) => set('xact_code', e.target.value.slice(0, 20))} placeholder="e.g. DRY 1/2" className="font-mono" /></Field>
+          <Field label="Insurer code" className="col-span-2" hint="Optional. The adjuster's code for the same work."><Input value={f.xact_code ?? ''} onChange={(e) => set('xact_code', e.target.value.slice(0, 20))} placeholder="e.g. DRY 1/2" className="font-mono" /></Field>
           <Field label="Description on the estimate" className="col-span-2"><Textarea rows={2} value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} placeholder="Shown under the item on the estimate" /></Field>
           {item.id && <PriceSources item={item as PriceItem} draft={f} observations={observations} indexes={indexes} onRate={(r) => setF((p) => ({ ...p, ...scaleItemDraft(p, r) }))} onDivision={(d) => set('index_division', d)} />}
           <div className="col-span-2 flex flex-wrap gap-5">

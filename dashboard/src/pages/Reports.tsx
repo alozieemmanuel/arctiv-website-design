@@ -111,7 +111,7 @@ export function Reports() {
       <PageHeader title="Reports" subtitle="How the business is doing, from the numbers already in the Hub." actions={<Tabs value={period} onChange={setPeriod} items={[{ value: '90', label: 'Last 90 days' }, { value: 'year', label: 'This year' }, { value: 'all', label: 'All time' }]} />} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <Tile label="Work in progress" value={`${active.length} job${active.length === 1 ? '' : 's'}`} sub={contract ? `${compactMoney(wipBilled)} billed of ${compactMoney(contract)} contracted` : `${compactMoney(wipBilled)} billed so far`} />
+        <Tile label="Work in progress" value={`${active.length} job${active.length === 1 ? '' : 's'}`} sub={contract ? `${compactMoney(wipBilled)} billed · ${compactMoney(contract)} contracted` : `${compactMoney(wipBilled)} billed so far`} />
         <Tile label="Owed to you" value={money(arTotal)} sub={`${open.length} open invoice${open.length === 1 ? '' : 's'}`} />
         <Tile label="Completion to invoice" value={avgLag === null ? '—' : `${avgLag} day${avgLag === 1 ? '' : 's'}`} sub={lags.length ? `Average over ${lags.length} completed job${lags.length === 1 ? '' : 's'}` : 'No completed jobs in this period'} />
         <Tile label="Estimate win rate" value={winRate === null ? '—' : `${winRate}%`} sub={decided.length ? `${won.length} won of ${decided.length} decided` : 'No decided estimates yet'} />

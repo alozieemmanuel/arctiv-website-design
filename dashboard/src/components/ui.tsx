@@ -467,10 +467,11 @@ export function MenuDivider() {
 }
 
 export function KV({ label, children }: { label: string; children: ReactNode }) {
+  if (children === null || children === undefined || children === false || children === '') return null
   return (
     <div className="flex items-start justify-between gap-4 py-1.5">
       <span className="text-xs text-ink-500 shrink-0">{label}</span>
-      <span className="text-sm text-ink-900 text-right min-w-0 break-words">{children || <span className="text-ink-300">—</span>}</span>
+      <span className="text-sm text-ink-900 text-right min-w-0 break-words">{children}</span>
     </div>
   )
 }

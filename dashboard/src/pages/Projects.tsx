@@ -113,7 +113,7 @@ export function ProjectDetail() {
       <PageHeader
         back={<Link to="/projects" className="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-800 mb-2"><ArrowLeft className="w-3 h-3" /> Projects</Link>}
         title={p.name}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">Job / file # {p.job_number}</span>{p.job_type && <span className="text-xs rounded-md bg-ink-100 px-1.5 py-0.5 text-ink-600">{jobTypeLabel(p.job_type)}</span>}<StatusBadge status={p.status} /></span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-semibold text-navy-900 bg-navy-50 rounded-md px-1.5 py-0.5" title="Job / file number">{p.job_number}</span>{p.job_type && <span className="text-xs rounded-md bg-ink-100 px-1.5 py-0.5 text-ink-600">{jobTypeLabel(p.job_type)}</span>}<StatusBadge status={p.status} /></span>}
         actions={
           <>
             <Button variant="ghost" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setDel(true)}>Delete</Button>
@@ -205,7 +205,7 @@ export function ProjectDetail() {
             )}
           </Card>
           <Card>
-            <CardHeader title="Signed documents" />
+            <CardHeader title="Documents" />
             {docs.length === 0 ? <p className="px-4 pb-4 text-xs text-ink-400">No documents yet.</p> : (
               <table className="w-full"><tbody>
                 {docs.map((d) => (

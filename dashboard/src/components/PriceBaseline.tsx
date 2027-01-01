@@ -2,8 +2,8 @@
 // and "Where this price comes from" inside a price item.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowRight, Landmark, Plus, RefreshCw, ShieldCheck, Store, TrendingDown, TrendingUp, Users } from 'lucide-react'
-import { AmountInput, Button, Card, Checkbox, Field, Input, Modal, Select } from '@/components/ui'
+import { ChevronDown, Landmark, Plus, RefreshCw, ShieldCheck, Store, Users } from 'lucide-react'
+import { AmountInput, Button, Card, Checkbox, Field, Input, Modal } from '@/components/ui'
 import { db } from '@/lib/db'
 import { invalidate } from '@/lib/store'
 import { money, fmtDate } from '@/lib/format'
@@ -11,6 +11,7 @@ import { DIVISIONS, divisionLabel, evidenceFor, guessDivision, indexChange, inde
 import type { PriceIndex, PriceItem, PriceObservation } from '@/lib/types'
 
 const SHOWN = ['finishes', 'demolition', 'wood', 'thermal', 'openings', 'plumbing', 'electrical', 'hvac']
+const SHORT: Record<string, string> = { finishes: 'Finishes', demolition: 'Demolition', wood: 'Framing', thermal: 'Insulation & roofing', openings: 'Doors & windows', plumbing: 'Plumbing', electrical: 'Electrical', hvac: 'HVAC' }
 const pct = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`
 
 export function IndexCard({ indexes, suggestions, onReview }: { indexes: PriceIndex[]; suggestions: number; onReview: () => void }) {
@@ -37,8 +38,8 @@ export function IndexCard({ indexes, suggestions, onReview }: { indexes: PriceIn
           <div className="font-semibold text-navy-900 text-sm">Toronto construction prices</div>
           <p className="text-xs text-ink-500 mt-0.5">
             {latest
-              ? <>Statistics Canada building construction price index, residential, {quarterLabel(latest)}. Change over the past year by trade. Checked every Monday.</>
-              : <>Statistics Canada's official index for Toronto, published every quarter. Not loaded yet.</>}
+              ? <>Statistics Canada · {quarterLabel(latest)} · change over the past year</>
+              : <>Statistics Canada · not loaded yet</>}
           </p>
         </div>
         <div className="flex gap-2 ml-auto">
@@ -47,14 +48,14 @@ export function IndexCard({ indexes, suggestions, onReview }: { indexes: PriceIn
         </div>
       </div>
       {latest && yearAgo && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-3 pt-3 border-t border-ink-100 flex flex-wrap gap-x-5 gap-y-1.5">
           {SHOWN.map((d) => {
             const c = indexChange(indexes, d, yearAgo, latest)
             if (c === null) return null
             return (
-              <span key={d} className="inline-flex items-center gap-1 rounded-full border border-ink-100 bg-ink-50/60 px-2.5 py-1 text-2xs text-ink-700">
-                {c >= 0 ? <TrendingUp className="w-3 h-3 text-copper-600" /> : <TrendingDown className="w-3 h-3 text-emerald-600" />}
-                {divisionLabel(d).split(' (')[0]} <span className="num font-semibold">{pct(c)}</span>
+              <span key={d} className="inline-flex items-center gap-1.5 text-xs text-ink-600" title={divisionLabel(d)}>
+                {SHORT[d] ?? divisionLabel(d)}
+                <span className={`num font-semibold ${c >= 0 ? 'text-copper-700' : 'text-emerald-700'}`}>{pct(c)}</span>
               </span>
             )
           })}
@@ -140,57 +141,94 @@ export function PriceSources({ item, draft, observations, indexes, onRate, onDiv
       setBusy(false)
     }
   }
+  const [more, setMore] = useState(false)
+  const quotes = ev.supplier?.list ?? []
+  const spread = (g?: EvidenceGroup) => (g && g.count > 1 && g.min !== g.max ? `${money(g.min)} – ${money(g.max)}` : undefined)
+  const who = (g?: EvidenceGroup) => (g ? g.parties.slice(0, 2).join(', ') + (g.parties.length > 2 ? ` +${g.parties.length - 2}` : '') : 'None yet')
+  const since = item.index_period ? quarterLabel(item.index_period) : null
   return (
-    <div className="col-span-2 rounded-xl border border-ink-100 bg-ink-50/40 p-3 space-y-3">
-      <div className="text-2xs font-semibold uppercase tracking-wider text-ink-500">Where this price comes from</div>
-      <Source icon={<ShieldCheck className="w-3.5 h-3.5" />} title="Insurers approved or paid" g={ev.insurer} unit={item.unit} onUse={onRate} empty="No insurer has approved or paid this item yet. Prices are recorded when an insurance estimate is accepted or an insurance invoice is paid." />
-      <Source icon={<Users className="w-3.5 h-3.5" />} title="Clients accepted or paid" g={ev.client} unit={item.unit} onUse={onRate} empty="None yet." />
-      <div>
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-navy-900"><Store className="w-3.5 h-3.5 text-ink-500" />Supplier quotes</div>
-        {ev.supplier ? (
-          <ul className="mt-1 space-y-0.5">
-            {ev.supplier.list.slice(0, 4).map((o) => <li key={o.id} className="text-xs text-ink-600"><span className="num font-semibold text-ink-800">{money(o.rate)}</span>/{o.unit ?? item.unit} · {o.party} · {fmtDate(o.observed_on)}{o.notes ? ` · ${o.notes}` : ''}</li>)}
-          </ul>
-        ) : !quote && <p className="text-xs text-ink-500 mt-0.5">Enter real prices from your suppliers to compare with your own.</p>}
-        {quote ? (
-          <div className="mt-2 grid grid-cols-6 gap-2 items-end">
-            <Field label="Supplier" className="col-span-2"><Input value={quote.party} onChange={(e) => setQuote({ ...quote, party: e.target.value })} placeholder="e.g. Home Depot Pro" autoFocus /></Field>
-            <Field label={`Price / ${item.unit}`} className="col-span-1"><AmountInput value={quote.rate} onValue={(v) => setQuote({ ...quote, rate: v })} /></Field>
-            <Field label="What it covers" className="col-span-3"><Input value={quote.notes} onChange={(e) => setQuote({ ...quote, notes: e.target.value })} placeholder="e.g. material only, 1/2 in. drywall" /></Field>
-            <div className="col-span-6 flex gap-2 justify-end"><Button size="xs" variant="ghost" onClick={() => setQuote(null)}>Cancel</Button><Button size="xs" variant="primary" loading={busy} onClick={addQuote}>Save quote</Button></div>
-          </div>
-        ) : <Button size="xs" variant="ghost" className="mt-1 -ml-2" icon={<Plus className="w-3 h-3" />} onClick={() => setQuote({ party: '', rate: null, notes: '' })}>Add supplier quote</Button>}
+    <div className="col-span-2 rounded-xl border border-ink-150 bg-white overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-ink-50/60 border-b border-ink-100">
+        <span className="text-2xs font-semibold uppercase tracking-wider text-ink-500">Where this price comes from</span>
+        <span className="text-2xs text-ink-400">Only staff see this</span>
       </div>
-      <div>
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-navy-900"><Landmark className="w-3.5 h-3.5 text-ink-500" />Toronto price index</div>
-        <div className="mt-1 grid sm:grid-cols-2 gap-2 items-center">
-          <Select value={division} onChange={(e) => onDivision(e.target.value)} aria-label="Trade index this price follows">
-            {DIVISIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-          </Select>
-          <p className="text-xs text-ink-600">
-            {!latest ? 'Index not loaded yet.'
-              : !item.index_period ? `Saving a price marks it as set against ${quarterLabel(latest)}.`
-              : sug ? <>Set against {quarterLabel(sug.from)}. Since then {pct(sug.pct)}, which gives <button type="button" className="font-semibold text-copper-700 hover:underline num" onClick={() => onRate(sug.suggested)}>{money(sug.suggested)}</button>.</>
-              : <>Set against {quarterLabel(item.index_period)}, the latest quarter.</>}
-          </p>
+      <div className="divide-y divide-ink-100">
+        <Row icon={<ShieldCheck className="w-4 h-4" />} label="Insurers" meta={who(ev.insurer)} title={ev.insurer ? `${ev.insurer.count} approved or paid · last ${fmtDate(ev.insurer.last)}` : 'Recorded when an insurance estimate is accepted or an insurance invoice is paid'}>
+          {ev.insurer && <><Price value={ev.insurer.median} unit={item.unit} sub={spread(ev.insurer)} /><UseButton onClick={() => onRate(ev.insurer!.median)} /></>}
+        </Row>
+        <Row icon={<Users className="w-4 h-4" />} label="Clients" meta={who(ev.client)} title={ev.client ? `${ev.client.count} accepted or paid · last ${fmtDate(ev.client.last)}` : 'Recorded when a client accepts an estimate or pays an invoice'}>
+          {ev.client && <><Price value={ev.client.median} unit={item.unit} sub={spread(ev.client)} /><UseButton onClick={() => onRate(ev.client!.median)} /></>}
+        </Row>
+        <div>
+          <Row icon={<Store className="w-4 h-4" />} label="Suppliers" meta={quotes[0] ? `${quotes[0].party} · ${fmtDate(quotes[0].observed_on)}` : 'None yet'} title={quotes[0]?.notes ?? undefined}>
+            {quotes[0] && <Price value={quotes[0].rate} unit={quotes[0].unit ?? item.unit} />}
+            {!quote && <button type="button" title="Add supplier quote" aria-label="Add supplier quote" className="h-7 px-2 rounded-md text-xs font-medium text-ink-600 hover:bg-ink-100 inline-flex items-center gap-1" onClick={() => setQuote({ party: '', rate: null, notes: '' })}><Plus className="w-3.5 h-3.5" />Add</button>}
+          </Row>
+          {quotes.length > 1 && (
+            <div className="pl-[60px] pr-4 -mt-1 pb-2.5">
+              {more && (
+                <ul className="mb-1.5 space-y-1">
+                  {quotes.slice(1, 6).map((o) => <li key={o.id} className="flex justify-between gap-3 text-xs text-ink-500" title={o.notes ?? undefined}><span className="truncate">{o.party} · {fmtDate(o.observed_on)}</span><span className="num text-ink-700">{money(o.rate)}</span></li>)}
+                </ul>
+              )}
+              <button type="button" className="text-xs font-medium text-ink-500 hover:text-ink-800" onClick={() => setMore(!more)}>{more ? 'Show less' : `${quotes.length - 1} earlier quote${quotes.length === 2 ? '' : 's'}`}</button>
+            </div>
+          )}
+          {quote && (
+            <div className="mx-4 mb-3 rounded-lg bg-ink-50 p-3 space-y-2">
+              <div className="grid grid-cols-[1fr_110px] gap-2">
+                <Field label="Supplier"><Input value={quote.party} onChange={(e) => setQuote({ ...quote, party: e.target.value })} placeholder="e.g. Home Depot Pro" autoFocus /></Field>
+                <Field label={`Price / ${item.unit}`}><AmountInput value={quote.rate} onValue={(v) => setQuote({ ...quote, rate: v })} /></Field>
+              </div>
+              <Field label="What it covers (optional)"><Input value={quote.notes} onChange={(e) => setQuote({ ...quote, notes: e.target.value })} placeholder="e.g. material only, 1/2 in. drywall" /></Field>
+              <div className="flex gap-2 justify-end"><Button size="xs" variant="ghost" onClick={() => setQuote(null)}>Cancel</Button><Button size="xs" variant="primary" loading={busy} onClick={addQuote}>Save quote</Button></div>
+            </div>
+          )}
         </div>
+        <Row icon={<Landmark className="w-4 h-4" />} label="Toronto index"
+          meta={
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="relative inline-flex items-center gap-1 font-medium text-ink-700 hover:text-ink-900 cursor-pointer">
+                {divisionLabel(division).replace(/ \(.*\)$/, '')}<ChevronDown className="w-3 h-3 text-ink-400" />
+                <select value={division} onChange={(e) => onDivision(e.target.value)} aria-label="Trade index this price follows" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" style={{ padding: 0, minHeight: 0 }}>
+                  {DIVISIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+                </select>
+              </span>
+            </span>
+          }
+          title={divisionLabel(division)}>
+          {!latest ? <span className="text-xs text-ink-400">Not loaded</span>
+            : !item.index_period ? <span className="text-xs text-ink-400">Set on save</span>
+            : sug ? <><span title={since ? `Change in ${divisionLabel(division).toLowerCase()} prices since ${since}` : undefined} className={`text-2xs font-semibold num rounded-full px-1.5 py-0.5 ${sug.pct >= 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{pct(sug.pct)}</span><Price value={sug.suggested} unit={item.unit} /><UseButton onClick={() => onRate(sug.suggested)} /></>
+            : <span className="text-xs text-emerald-700 font-medium">Up to date</span>}
+        </Row>
       </div>
     </div>
   )
 }
 
-function Source({ icon, title, g, unit, onUse, empty }: { icon: React.ReactNode; title: string; g?: EvidenceGroup; unit: string; onUse: (r: number) => void; empty: string }) {
+function Row({ icon, label, meta, title, children }: { icon: React.ReactNode; label: string; meta: React.ReactNode; title?: string; children?: React.ReactNode }) {
   return (
-    <div>
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-navy-900"><span className="text-ink-500">{icon}</span>{title}</div>
-      {g ? (
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-600">
-          <span>Typical <span className="num font-semibold text-ink-800">{money(g.median)}</span>/{unit}</span>
-          {g.count > 1 && <span className="num">range {money(g.min)} to {money(g.max)}</span>}
-          <span>{g.count} line{g.count === 1 ? '' : 's'} · {g.parties.slice(0, 3).join(', ')}{g.parties.length > 3 ? ` +${g.parties.length - 3}` : ''} · last {fmtDate(g.last)}</span>
-          <button type="button" className="inline-flex items-center gap-0.5 font-semibold text-copper-700 hover:underline" onClick={() => onUse(g.median)}>Use <ArrowRight className="w-3 h-3" /></button>
-        </div>
-      ) : <p className="text-xs text-ink-500 mt-0.5">{empty}</p>}
+    <div className="flex items-center gap-3 px-4 py-3" title={title}>
+      <span className="w-8 h-8 shrink-0 rounded-lg bg-ink-50 text-ink-500 flex items-center justify-center">{icon}</span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-semibold text-navy-900 leading-tight">{label}</div>
+        <div className="text-xs text-ink-500 truncate mt-0.5">{meta}</div>
+      </div>
+      {children && <div className="flex items-center gap-2.5 shrink-0">{children}</div>}
     </div>
   )
+}
+
+function Price({ value, unit, sub }: { value: number; unit: string; sub?: string }) {
+  return (
+    <div className="text-right leading-tight">
+      <div className="num text-sm font-semibold text-ink-900">{money(value)}<span className="text-2xs font-normal text-ink-400">/{unit}</span></div>
+      {sub && <div className="num text-2xs text-ink-400 mt-0.5">{sub}</div>}
+    </div>
+  )
+}
+
+function UseButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" title="Use this price" className="h-7 px-2.5 rounded-md border border-copper-200 bg-copper-50 text-copper-700 text-xs font-semibold hover:bg-copper-100 transition" onClick={onClick}>Use</button>
 }

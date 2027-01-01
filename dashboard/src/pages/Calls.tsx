@@ -75,7 +75,7 @@ export function Calls() {
 
   return (
     <>
-      <PageHeader title="Calls & texts" subtitle={connected ? `Logged automatically from Quo${company?.quo_phone_number ? ` (${company.quo_phone_number})` : ''}.` : 'Connect Quo to log calls and texts here automatically.'} />
+      <PageHeader title="Calls & texts" subtitle={connected ? `Logged automatically from Quo${company?.quo_phone_number ? ` (${prettyPhone(company.quo_phone_number)})` : ''}.` : 'Connect Quo to log calls and texts here automatically.'} />
       {!connected && (
         <Card className="p-4 mb-4 flex flex-wrap items-center gap-3 border-dashed">
           <Phone className="w-5 h-5 text-copper-500" />

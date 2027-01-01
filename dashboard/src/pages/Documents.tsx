@@ -344,11 +344,13 @@ export function DocumentEditor({ kind: routeKind }: { kind?: DocKind }) {
           </Card>
         </div>
 
-        <div className="xl:sticky xl:top-[72px]">
+        <div className="xl:sticky xl:top-[72px] min-w-0">
           <div className="flex items-center justify-between mb-2"><p className="text-xs font-medium text-ink-500">Live preview</p></div>
           <div className="bg-ink-50 border border-ink-150 rounded-2xl p-4 overflow-auto max-h-[calc(100vh-120px)] scroll-thin">
-            <div className="origin-top-left scale-[0.78] w-[210mm] -mb-[65mm]">
-              <SignedDocument doc={preview} company={company} signatures={[]} />
+            <div className="mx-auto overflow-hidden" style={{ width: 'calc(210mm * 0.78)' }}>
+              <div className="origin-top-left scale-[0.78] w-[210mm] -mb-[65mm]">
+                <SignedDocument doc={preview} company={company} signatures={[]} />
+              </div>
             </div>
           </div>
         </div>

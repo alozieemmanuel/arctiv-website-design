@@ -68,14 +68,17 @@ export function ProjectPlan({ project }: { project: Project }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
-        {[['Floor', t.floor_sf, 'sq ft'], ['Walls', t.wall_sf, 'sq ft'], ['Ceiling', t.ceiling_sf, 'sq ft'], ['Perimeter', t.perimeter_lf, 'lin ft'], ['Flood cut', t.flood_cut_sf, 'sq ft']].map(([k, v, u]) => (
-          <Card key={k as string} className="p-3.5">
-            <p className="text-2xs text-ink-500">{k} <span className="text-ink-400">(affected rooms)</span></p>
-            <p className="text-base font-bold num mt-0.5">{n(v as number)} <span className="text-xs font-medium text-ink-400">{u}</span></p>
-          </Card>
-        ))}
-      </div>
+      <Card className="mb-4 px-4 py-3">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-ink-400 mb-2">Affected rooms</p>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-y-3 sm:divide-x divide-ink-100">
+          {[['Floor', t.floor_sf, 'sq ft'], ['Walls', t.wall_sf, 'sq ft'], ['Ceiling', t.ceiling_sf, 'sq ft'], ['Perimeter', t.perimeter_lf, 'lin ft'], ['Flood cut', t.flood_cut_sf, 'sq ft']].map(([k, v, u], i) => (
+            <div key={k as string} className={i ? 'sm:pl-4' : ''}>
+              <p className="text-xs text-ink-500">{k}</p>
+              <p className="text-base font-bold num">{n(v as number)} <span className="text-xs font-medium text-ink-400">{u}</span></p>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <Card>
         <CardHeader

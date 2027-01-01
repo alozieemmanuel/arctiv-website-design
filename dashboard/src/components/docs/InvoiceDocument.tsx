@@ -363,7 +363,7 @@ export function RoomLines({ inv }: { inv: Invoice }) {
                       {it.calc && <div className="text-[10.5px] text-ink-600 mt-0.5 leading-[1.45] num">{it.calc.formula}</div>}
                       {(it.parts || it.xact_code) && (
                         <div className="text-[9.5px] text-ink-400 mt-0.5 num">
-                          {it.parts && `Material ${money(it.parts.material)} · Labour ${money(it.parts.labour)} · Equipment ${money(it.parts.equipment)} per ${it.unit || 'unit'}`}
+                          {it.parts && `${[['Material', it.parts.material], ['Labour', it.parts.labour], ['Equipment', it.parts.equipment]].filter(([, v]) => Number(v) > 0).map(([k, v]) => `${k} ${money(Number(v))}`).join(' · ')} per ${it.unit || 'unit'}`}
                           {it.parts && it.xact_code && ' · '}
                           {it.xact_code && `Insurer code ${it.xact_code}`}
                         </div>

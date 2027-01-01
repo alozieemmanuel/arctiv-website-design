@@ -109,7 +109,7 @@ export function ProjectPhotos({ project }: { project: Project }) {
             </Select>
           )}
         </div>
-        <p className="text-2xs text-ink-500 mt-2">On a phone this opens the camera. Photos are resized and stored privately. They also show on the client's project page unless you hide them (open a photo, then edit).</p>
+        <p className="text-2xs text-ink-500 mt-2">Photos also appear on the client's project page. Open a photo to hide it.</p>
       </Card>
       {list.length === 0 ? <Card className="mt-4"><Empty icon={<Camera className="w-5 h-5" />} title="No photos yet" description="Document the damage on arrival, during the work and at completion." /></Card> : groups.map(([g, ps]) => (
         <Card key={g} className="mt-4 p-4">
@@ -183,14 +183,14 @@ export function ProjectDrying({ project }: { project: Project }) {
   const allDry = rooms.length > 0 && rooms.every((r) => (lastByRoom(r)?.readings ?? []).every(isDry))
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      {list.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="text-sm text-ink-600">{dates.length ? <>Day {dates.length} of drying · {rooms.length} area{rooms.length === 1 ? '' : 's'} · {allDry ? <span className="text-emerald-700 font-semibold">all readings at goal</span> : <span className="text-copper-700 font-semibold">still drying</span>}</> : 'No readings yet'}</div>
         <div className="flex gap-2">
           {list.length > 0 && <Button icon={<FileText className="w-3.5 h-3.5" />} onClick={() => nav(`/projects/${project.id}/drying-report`)}>Drying report</Button>}
           <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setEdit({ log_date: today(), room: rooms[0] ?? '' })}>Log readings</Button>
         </div>
-      </div>
-      {list.length === 0 ? <Card><Empty icon={<Droplets className="w-5 h-5" />} title="No drying logs" description="Record atmospheric readings, equipment and moisture readings at each visit." /></Card> : (
+      </div>}
+      {list.length === 0 ? <Card><Empty icon={<Droplets className="w-5 h-5" />} title="No drying logs" description="Record atmospheric readings, equipment and moisture readings at each visit." action={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setEdit({ log_date: today(), room: rooms[0] ?? '' })}>Log readings</Button>} /></Card> : (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
             {EQUIPMENT.map((e) => <Card key={e.key} className="p-3.5"><p className="text-2xs text-ink-500">{e.label}</p><p className="text-base font-bold num mt-0.5">{eq[e.key]} <span className="text-xs font-medium text-ink-500">unit-days</span></p></Card>)}
@@ -326,7 +326,7 @@ function DryingLogDialog({ log, project, rooms, onClose }: { log: Partial<Drying
                 <div className="col-span-2 sm:col-span-1 flex justify-end"><IconButton label="Remove" onClick={() => setF({ ...f, readings: (f.readings ?? []).filter((_, j) => j !== i) })}><X className="w-3.5 h-3.5" /></IconButton></div>
               </div>
             ))}
-            <p className="text-2xs text-ink-500">Goal: the reading from an unaffected area of the same material (the dry standard). Readings at or below the goal show green.</p>
+            <p className="text-2xs text-ink-500">Goal: a reading from a dry area of the same material. At or below goal shows green.</p>
           </div>
           <Field label="Notes" className="col-span-6"><Textarea rows={2} value={f.notes ?? ''} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. Removed 2 air movers; baseboards pulled in hallway" /></Field>
         </div>
@@ -374,9 +374,9 @@ export function ProjectCosts({ project }: { project: Project }) {
           {!c.byCategory.length && !c.crewLabour && <p className="text-xs text-ink-400">No costs recorded yet.</p>}
           <div className="text-2xs text-ink-500 mt-3 space-y-1">
             {c.crewHours > 0 && !c.crewLabour && <p>{c.crewHours} crew hours {c.labourSource === 'time_clock' ? 'clocked' : 'on completed visits'}. Set an hourly labour cost in Settings → Billing to include them.</p>}
-            {c.crewLabour > 0 && (c.labourSource === 'time_clock' ? <p>Crew time = hours clocked on this job × each worker's cost rate (Time clock), or {money(company?.labour_cost_rate ?? 0)}/h when none is set.</p> : <p>Crew time = hours on completed visits × {money(company?.labour_cost_rate ?? 0)}/h (Settings). Once the crew clocks in on this job, real hours are used instead.</p>)}
+            {c.crewLabour > 0 && (c.labourSource === 'time_clock' ? <p>Crew time: clocked hours × each worker's cost rate.</p> : <p>Crew time: visit hours × {money(company?.labour_cost_rate ?? 0)}/h.</p>)}
             {estimate > 0 && <p>Approved estimates: {money(estimate)} incl. HST.</p>}
-            <p>Costs and revenue are before HST.</p>
+            <p>All figures before HST.</p>
           </div>
         </Card>
         <Card className="lg:col-span-2 lg:order-1">
