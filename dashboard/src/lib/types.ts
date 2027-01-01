@@ -507,8 +507,40 @@ export interface Tables {
   calls: Call
   text_messages: TextMessage
   estimate_changes: EstimateChange
+  price_observations: PriceObservation
+  price_indexes: PriceIndex
 }
 export type TableName = keyof Tables
+
+/** One piece of price evidence: a price an insurer approved or paid, a client accepted or paid, or a supplier quoted */
+export interface PriceObservation {
+  id: string
+  price_item_id?: string | null
+  code?: string | null
+  name: string
+  unit?: string | null
+  rate: number
+  source: 'insurer' | 'client' | 'supplier'
+  event: 'accepted' | 'paid' | 'change' | 'quote'
+  /** Insurer, client or supplier name */
+  party?: string | null
+  invoice_id?: string | null
+  line_id?: string | null
+  observed_on: string
+  notes?: string | null
+  created_at: string
+}
+
+/** Statistics Canada building construction price index, Toronto, residential: one trade division, one quarter */
+export interface PriceIndex {
+  id?: string
+  division: string
+  ref_period: string
+  value: number
+  released_on?: string | null
+  vector_id?: string | null
+  fetched_at?: string
+}
 
 /** A change an adjuster or client asks for on one line of an estimate, through its secure link */
 export interface EstimateChange {
@@ -589,6 +621,10 @@ export interface PriceItem {
   last_used?: string | null
   notes?: string | null
   created_at: string
+  /** Statistics Canada trade division this price follows (see baseline.ts) */
+  index_division?: string | null
+  /** The index quarter the price was last set against */
+  index_period?: string | null
 }
 
 export interface Room {

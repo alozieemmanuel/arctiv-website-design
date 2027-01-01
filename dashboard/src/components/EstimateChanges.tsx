@@ -5,6 +5,7 @@ import { Button, Card, Modal, Textarea } from '@/components/ui'
 import { db, logActivity } from '@/lib/db'
 import { invalidate, useTable } from '@/lib/store'
 import { computeTotals } from '@/lib/calc'
+import { payerFor } from '@/lib/billing'
 import { ago, money } from '@/lib/format'
 import type { EstimateChange, Invoice } from '@/lib/types'
 
@@ -13,6 +14,8 @@ const nf = (n: number) => Number(n).toLocaleString('en-CA', { maximumFractionDig
 /** Changes the adjuster or client asked for through the estimate link. Accepting one updates that line and the totals. */
 export function EstimateChanges({ estimate: inv }: { estimate: Invoice }) {
   const { data } = useTable('estimate_changes')
+  const { data: projects } = useTable('projects')
+  const { data: clients } = useTable('clients')
   const list = data.filter((c) => c.invoice_id === inv.id).sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.created_at.localeCompare(a.created_at))
   const [answer, setAnswer] = useState<{ c: EstimateChange; accept: boolean } | null>(null)
   const [reply, setReply] = useState('')
@@ -40,6 +43,15 @@ export function EstimateChanges({ estimate: inv }: { estimate: Invoice }) {
               return { ...rest, ...(qtyChanged ? {} : { calc }), qty: c.proposed_qty ?? x.qty, rate: c.proposed_rate ?? x.rate, parts: c.proposed_rate != null ? undefined : x.parts, details: [...kept, note.charAt(0).toUpperCase() + note.slice(1)].filter(Boolean).join('\n') }
             })
         await db.update('invoices', inv.id, { items, ...computeTotals({ ...inv, items }) })
+        // An agreed price goes into the price evidence, as an insurer's or client's price
+        if (!c.remove_line && c.proposed_rate != null && Number(c.proposed_rate) > 0) {
+          const project = projects.find((p) => p.id === inv.project_id)
+          const insurer = payerFor(project, clients.find((x) => x.id === inv.client_id)) === 'insurance'
+          try {
+            await db.insert('price_observations', { code: line.code ?? null, name: line.description, unit: line.unit ?? null, rate: Number(c.proposed_rate), source: insurer ? 'insurer' : 'client', event: 'change', party: insurer ? project?.insurer || c.author_name : c.author_name, invoice_id: inv.id, line_id: line.id, observed_on: new Date().toISOString().slice(0, 10), notes: `Agreed with ${c.author_name}${c.author_role ? ` (${c.author_role})` : ''}` })
+            invalidate('price_observations')
+          } catch { /* the estimate change is what matters here */ }
+        }
       }
       await db.update('estimate_changes', c.id, { status: accept ? 'accepted' : 'declined', reply: reply.trim() || null, resolved_at: new Date().toISOString() })
       await logActivity('estimate', inv.id, accept ? 'change_accepted' : 'change_declined', `${accept ? 'Accepted' : 'Declined'} ${c.author_name}'s change on ${inv.number}${c.item_label ? `: ${c.item_label}` : ''}`)

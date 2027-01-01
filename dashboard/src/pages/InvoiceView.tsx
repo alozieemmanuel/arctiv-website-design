@@ -17,6 +17,7 @@ import { appUrl } from '@/lib/supabase'
 import { ProgressBilling } from '@/components/ProgressBilling'
 import { EstimateChanges } from '@/components/EstimateChanges'
 import { estimateXlsx, saveBlob } from '@/lib/estimateFile'
+import { ArctivFileButton } from '@/components/ArctivFile'
 import { verifyUrl } from '@/lib/verify'
 import { STAGE_LABEL } from '@/lib/billing'
 
@@ -85,6 +86,7 @@ export function InvoiceView() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PdfButton filename={pdfName(inv.number, inv.bill_to?.name)}>PDF</PdfButton>
+          {isEst && <ArctivFileButton inv={inv} />}
           {isEst && inv.items.some((it) => it.room || it.code) && <Button icon={<FileSpreadsheet className="w-3.5 h-3.5" />} onClick={async () => saveBlob(await estimateXlsx(inv, company, verifyUrl('i', inv.id)), `${inv.number} ${inv.bill_to?.name ?? ''}.xlsx`.replace(' .', '.'))}>Excel</Button>}
           <Button icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => nav(`/invoices/${inv.id}/edit`)} disabled={inv.status === 'void'}>Edit</Button>
           <div className="sm:order-last">
